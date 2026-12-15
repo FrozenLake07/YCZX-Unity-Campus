@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!78 &1
+TagManager:
+  serializedVersion: 2
+  tags: []
+  layers:
+  - Default
+  - TransparentFX
+  - Ignore Raycast
+  - 
+  - Water
+  - UI
+  - 
+  - 
+  - "\u5EFA\u7B51\u4E0E\u573A\u5730"
+  - "\u95E8\u7A97\u4E0E\u8BBE\u65BD"
+  - "\u8FD1\u8DDD\u79BB\u7EC6\u8282"
+  - "\u900F\u660E\u5E55\u5899"
+  - "\u9E7F\u9E23\u6E56"
+  - "\u6797\u6728"
+  - "\u704C\u6728\u4E0E\u82B1\u8349"
+  - "\u78B0\u649E"
+  - "\u95E8\u724C\u4E0E\u94ED\u6587"
+  - "\u8BFE\u684C\u6905"
+  - "\u5BA4\u5185\u6587\u5B57"
+  - "\u5BB6\u5177\u4E0E\u6E56\u77F3"
+  - "\u6559\u5BA4\u7269\u4EF6"
+  - "\u63A8\u62C9\u9ED1\u677F"
+  - "\u6559\u5B66\u7535\u5B50\u949F"
+  - "\u8FD1\u666F\u6811\u6728"
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  m_SortingLayers:
+  - name: Default
+    uniqueID: 0
+    locked: 0

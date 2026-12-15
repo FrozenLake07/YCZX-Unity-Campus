@@ -1,0 +1,189 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Surfaces
+  m_Shader: {fileID: 4800000, guid: b330120fd11f5f940ac6d86843ab1373, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Amber:
+        m_Texture: {fileID: 2800000, guid: 2be26da7f01bd574b8c06e33df9e2bb8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Cement:
+        m_Texture: {fileID: 2800000, guid: aaf910e3831a9554cbdc2b470f2a2628, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Chips:
+        m_Texture: {fileID: 2800000, guid: 04cbb27193a97be479b80ee850c973dc, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Cliff:
+        m_Texture: {fileID: 2800000, guid: 5f4aeeda0c9044042b80d12fa10cfd68, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CliffNormal:
+        m_Texture: {fileID: 2800000, guid: ca399270194d2684e85e70cee391b157, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CliffRough:
+        m_Texture: {fileID: 2800000, guid: 40c26f2e1b235f54e85c2a60024953d9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrainBase:
+        m_Texture: {fileID: 2800000, guid: 7aa3b84268efc9840b7d84915610a77a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrainNormal:
+        m_Texture: {fileID: 2800000, guid: a1b9381de7001874b96fc619c6be9819, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrainRough:
+        m_Texture: {fileID: 2800000, guid: 3ad535c8b94ee1f41922f129ca4d73b1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Grass:
+        m_Texture: {fileID: 2800000, guid: 60497ba95d732564e96a269a5817f569, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM12Badge:
+        m_Texture: {fileID: 2800000, guid: c109ef4c324dd124b90325014ed6c4cf, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Lakeside:
+        m_Texture: {fileID: 2800000, guid: 3b52e01b239792249af14b95db0b3713, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LeafBedBase:
+        m_Texture: {fileID: 2800000, guid: 2be3a87ea1598ca48828fb0fca1217ce, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LeafBedNormal:
+        m_Texture: {fileID: 2800000, guid: 5dc510345d42725489b4b0c24b470434, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LeafBedRough:
+        m_Texture: {fileID: 2800000, guid: 2816e0062f1cbdc42ad647fcf99ab3ed, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MixBase:
+        m_Texture: {fileID: 2800000, guid: faecb340f8f7ddc4daa062e9b4f8bd13, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MixNormal:
+        m_Texture: {fileID: 2800000, guid: 07761597e4d895c43b9c848632f25026, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MixRough:
+        m_Texture: {fileID: 2800000, guid: c3bec4b53d5f7b74c87a3ec9b5e5795c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MortarNormal:
+        m_Texture: {fileID: 2800000, guid: 9ca83fe6cbf237e4e88c44447c8036a2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MortarRough:
+        m_Texture: {fileID: 2800000, guid: 5d158d6c035d195419fa838488115dd1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PaveNormal:
+        m_Texture: {fileID: 2800000, guid: c6d09212b972c4c4795a21800328d416, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PaveRough:
+        m_Texture: {fileID: 2800000, guid: 00cbe63bfdb8cd9419712154c846bfc0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Pin:
+        m_Texture: {fileID: 2800000, guid: a0673edd8eef8e2478162c6898db13ed, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Plaster:
+        m_Texture: {fileID: 2800000, guid: ede3087750584544fb1a0c86b043a360, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PlasterNormal:
+        m_Texture: {fileID: 2800000, guid: 936a7ab34871eb442bb9ad7e4bb59c2a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PlasterRough:
+        m_Texture: {fileID: 2800000, guid: 95ad95e1b77bafd43bdd7d77a8452827, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Plaza:
+        m_Texture: {fileID: 2800000, guid: d7e2b774f5d265743b3453286ef67d36, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Plinth:
+        m_Texture: {fileID: 2800000, guid: d1559c11aed60534c85d52b15d694aa3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Rock:
+        m_Texture: {fileID: 2800000, guid: bb739371b3519724398e70e2ba5bd926, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Seats:
+        m_Texture: {fileID: 2800000, guid: a7ab73d682727404185ce133dd8b925f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SoilBase:
+        m_Texture: {fileID: 2800000, guid: 95c34f7a957c06c42835540211b398b5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SoilNormal:
+        m_Texture: {fileID: 2800000, guid: ee4593bd32a0c64469227edc716f0a3a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SoilRough:
+        m_Texture: {fileID: 2800000, guid: 667bf8df3c4b75644882eb30c470538d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SouthField:
+        m_Texture: {fileID: 2800000, guid: ebe6128d3230c224f9767acc8dcc38e1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Stone:
+        m_Texture: {fileID: 2800000, guid: 7ec2595be6f88ea458e5d6c0cd4f7f38, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Street:
+        m_Texture: {fileID: 2800000, guid: c9b19487bd4da6e4e84e58664a0824ee, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TarNormal:
+        m_Texture: {fileID: 2800000, guid: 731917de2b527764ba636679a4696a79, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TarRough:
+        m_Texture: {fileID: 2800000, guid: 520501ffcc975244fa66254313beb3f8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Wall:
+        m_Texture: {fileID: 2800000, guid: b71dab3e91aa86542819a311ae15ff7f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Wood:
+        m_Texture: {fileID: 2800000, guid: f3a54e08a1d458440bbc5b858da762b6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats: []
+    m_Colors: []
+  m_BuildTextureStacks: []
