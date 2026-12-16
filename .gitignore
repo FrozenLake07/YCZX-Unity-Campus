@@ -10,3 +10,11 @@ UserSettings/
 *.user
 
 /资料/
+
+# Keep private photos and their Unity metadata out of future commits.
+/Assets/Keepsakes/1.jpg
+/Assets/Keepsakes/1.jpg.meta
+/Assets/Keepsakes/2.jpg
+/Assets/Keepsakes/2.jpg.meta
+/Assets/Keepsakes/3.png
+/Assets/Keepsakes/3.png.meta

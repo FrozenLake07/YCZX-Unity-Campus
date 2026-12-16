@@ -12,5 +12,5 @@
 ## 素材识别
 
 - 校徽源自[江苏省盐城中学官网](https://www.yczxsouth.cn/xsyg)，工程中的文件为 `Assets/Art/LM12_Badge.png`。
-- 个人照片对应 `Assets/Keepsakes/1.jpg`、`Assets/Keepsakes/2.jpg` 和 `Assets/Keepsakes/3.png`。
+- 当前 Unity 工程已移除个人照片。v17.2 的 Windows 发行包和 Blender 模型中仍包含这些照片，其授权范围保持不变。
 - 校园模型由 AI 辅助生成。CC0 仅在法律允许的范围内适用于声明人拥有的权利，不影响他人的商标权、肖像权、隐私权等权利。详见 [CC0 中文摘要](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans)。

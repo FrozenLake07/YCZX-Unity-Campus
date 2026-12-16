@@ -203,14 +203,6 @@ public sealed class CampusQA : MonoBehaviour {
         yield return new WaitForSecondsRealtime(.98f);yield return wait;
         east&=roomA>=0&&roomA==boards.LastRoom&&Enumerable.Range(0,87).All(k=>boards.ClosedFraction(k)<.01f);
         Log($"EAST172 {(east?"PASS":"FAIL")} pair={roomA}");
-        if(Walk.HasArg("-print172")){
-            for(int n=0;n<3;n++){
-                walk.PrintView(n);
-                for(int j=0;j<4;++j)yield return wait;
-                Shot("F7-"+(n+1));
-            }
-            walk.PrintView(-1);
-        }
         ResetView(8);
         for(int j=0;j<3;++j)yield return wait;
         b&=clocks.MinuteOfDay==947;
@@ -246,9 +238,6 @@ public sealed class CampusQA : MonoBehaviour {
         Log($"GPU {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsMemorySize}MB, {SystemInfo.graphicsDeviceType} {Screen.width}x{Screen.height} CPU {SystemInfo.processorType}");
         if(Walk.HasArg("-check17")){
             Checks17.Run(); ChecksArena17.Run(); Checks171.Run(); StairQA171.Run();
-            var saved=walk.eye.transform.position;
-            for(int pi=0;pi<=3;pi++){walk.PrintView(pi);Log("PRINT17 "+pi+" "+walk.eye.transform.position.ToString("F4")+" fov="+walk.eye.fieldOfView);}
-            if(Vector3.Distance(saved,walk.eye.transform.position)>.0001f)Log("FAIL print exit");
             var oldIndex=walk.Index;
             for(int gy=0;gy<2;gy++){
                 walk.VisitGym();

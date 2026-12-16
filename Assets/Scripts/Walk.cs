@@ -215,30 +215,8 @@ public sealed class Walk : MonoBehaviour {
         zoom=eye.fieldOfView=65;fall=-1;move=Vector3.zero;stepCycle=bob=0;level=transform.position.y;
         Look();
     }
-    int examining=-1;
-    Vector3 savedLocal;
-    Quaternion savedAngle;
-    float savedNear,savedLens;
-    public void PrintView(int i){
-        if(i<0 || i>2){
-            if(examining<0)return;
-            examining=-1;eye.transform.localPosition=savedLocal;eye.transform.localRotation=savedAngle;
-            eye.nearClipPlane=savedNear;eye.fieldOfView=savedLens;return;
-        }
-        if(examining<0){
-            savedLocal=eye.transform.localPosition;savedAngle=eye.transform.localRotation;
-            savedLens=eye.fieldOfView;savedNear=eye.nearClipPlane;
-        }
-        examining=i;
-        Vector3[] spots={new Vector3(-37.275f,12.157f,-1.965f),new Vector3(-14.705f,12.701f,5.491f),new Vector3(-2.609f,14.584f,43.945f)};
-        Vector3[] targets={new Vector3(-36.975f,11.9755f,-1.965f),new Vector3(-14.705f,12.4005f,5.721f),new Vector3(-2.846f,14.2685f,43.945f)};
-        eye.nearClipPlane=.022f;eye.fieldOfView=Mathf.Max(26,38/eye.aspect);
-        eye.transform.position=spots[i];eye.transform.LookAt(targets[i],Vector3.up);
-    }
     void Update(){
         if(Automated)return;
-        if(!Paused&&!Panel.Visible&&Input.GetKeyDown(KeyCode.F7)){PrintView(examining+1);return;}
-        if(examining>=0){if(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.Tab))PrintView(-1);return;}
         if(!Paused&&!Panel.Visible&&Input.GetKeyDown(KeyCode.F9)){VisitGym();return;}
         bool toggle=Input.GetKeyDown(KeyCode.F6)||Input.GetKeyDown(KeyCode.BackQuote);
         if(Panel.Visible){

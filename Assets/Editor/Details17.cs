@@ -28,30 +28,6 @@ public static class Details17 {
         r.shadowCastingMode=layer==9?ShadowCastingMode.TwoSided:ShadowCastingMode.Off;
         return g.transform;
     }
-    static void Print(Transform p,int i,string label,Vector3 point,Vector3 right,float width) {
-        var file=dir+i+(i==3?".png":".jpg");
-        var ti=(TextureImporter)AssetImporter.GetAtPath(file);
-        ti.textureType=TextureImporterType.Default;ti.sRGBTexture=true;ti.mipmapEnabled=true;
-        ti.maxTextureSize=2048;ti.textureCompression=TextureImporterCompression.Uncompressed;
-        ti.npotScale=TextureImporterNPOTScale.None;ti.wrapMode=TextureWrapMode.Clamp;
-        ti.filterMode=FilterMode.Trilinear;ti.anisoLevel=8;
-        if(AssetDatabase.WriteImportSettingsIfDirty(file))AssetDatabase.ImportAsset(file);
-        ti.GetSourceTextureWidthAndHeight(out int w,out int h);
-        var m=Mat("Print"+i,"Print17");m.mainTexture=AssetDatabase.LoadAssetAtPath<Texture2D>(file);
-        float height=width*h/w;
-        var v=new Vector3[12];var uv=new Vector2[12];var t=new System.Collections.Generic.List<int>();
-        for(int k=0;k<12;k++){
-            float x=k%4==1||k%4==2?1:-1,y=k%4>=2?1:-1,e=k>=8?0:.0014f;
-            v[k]=new Vector3(x*(width*.5f+e),k<4?0:.001f,y*(height*.5f+e));
-            uv[k]=k<8?new Vector2(-.1f,-.1f):new Vector2(.5f+x*.5f,.5f+y*.5f);
-        }
-        for(int k=0;k<8;k++){
-            int j=(k/4)*4+(k+1)%4;
-            t.AddRange(new[]{k,j+4,j,k,k+4,j+4});
-        }
-        t.AddRange(new[]{0,1,2,0,2,3,8,10,9,8,11,10});
-        var tr=Node(label,p,Data("Paper"+i,v,null,uv,t.ToArray()),m,20);tr.localPosition=point;tr.localRotation=Quaternion.LookRotation(Vector3.Cross(right,Vector3.up));
-    }
     static void Fleet(Transform p) {
         var shade=Mat("Underbody","Contact17");
         var quad=Data("Contact",new[]{new Vector3(-1.59f,0,-2.925f),new Vector3(1.59f,0,-2.925f),new Vector3(1.59f,0,2.925f),new Vector3(-1.59f,0,2.925f)},null,new[]{Vector2.zero,Vector2.right,Vector2.one,Vector2.up},new[]{0,2,1,0,3,2});
@@ -80,10 +56,7 @@ public static class Details17 {
         }
     }
     public static void Install(Transform root){
-        var p=new GameObject("17 · 校园照片与车辆").transform;p.SetParent(root,false);
-        Print(p,1,"高一（17）班 · 东起第三排中组偏南桌肚",new Vector3(-36.975f,11.9745f,-1.965f),Vector3.back,.16f);
-        Print(p,2,"高一（15）班 · 窗台",new Vector3(-14.705f,12.3995f,5.721f),Vector3.right,.16f);
-        Print(p,3,"高三（15）班 · 讲台",new Vector3(-2.846f,14.2675f,43.945f),Vector3.forward,.18f);
+        var p=new GameObject("17 · 校园车辆").transform;p.SetParent(root,false);
         Fleet(p);AssetDatabase.SaveAssets();
     }
 }
