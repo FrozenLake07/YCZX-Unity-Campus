@@ -2,13 +2,13 @@
 
 **江苏省盐城中学 3D 校园漫游** · [YCZX-Unity-Campus](https://github.com/FrozenLake07/YCZX-Unity-Campus)
 
-**[下载 Windows 版 v17.2](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.2/YCZX-Unity-Campus-v17.2-Windows-x64.zip)** · [版本记录](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases) · [反馈问题](https://github.com/FrozenLake07/YCZX-Unity-Campus/issues)
+**[下载 Windows 版 v17.5](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.5/YCZX-Unity-Campus-v17.5-Windows-x64.zip)** · [版本记录](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases) · [反馈问题](https://github.com/FrozenLake07/YCZX-Unity-Campus/issues)
 
 完整解压后，在 64 位 Windows 上双击 `LuMing.exe` 即可漫游。请保留同目录的文件和文件夹，无需安装 Unity 或 Blender。
 
 ## Blender 建模文件获取
 
-**[下载 Blender 校园模型 v17.2（约 387 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.2/YCZX-Blender-Campus-v17.2.zip)**
+**[下载 Blender 校园模型 v17.5（约 1,991 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.5/YCZX-Blender-Campus-v17.5.zip)**
 
 解压后用 Blender 5.3 打开 `LuMing.blend`，在场景列表中选择「鹿鸣路 17 · 四季」即可编辑校园。贴图已嵌入文件中。想预览不同的光照，可以把时间轴从第 1 帧移到第 96 帧。
 
