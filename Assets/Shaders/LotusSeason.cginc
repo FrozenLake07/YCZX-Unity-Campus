@@ -10,4 +10,11 @@ bool lmLotusVisible(float packed,float season) {
     if((id>=25 && id<=27) || id==34 || id==37) return season>.5;
     return true;
 }
+// Keep colour and depth passes in lock-step, including stems of seasonal flowers.
+bool lmFloweringVisible(float packedAlpha, float season) {
+    int tag=(int)(packedAlpha*255.+.5);
+    if(tag==34 || tag==195)return season<.5;
+    if(tag==192 || tag==193 || tag==196)return season<2.5;
+    return true;
+}
 #endif

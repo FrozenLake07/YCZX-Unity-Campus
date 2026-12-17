@@ -86,7 +86,12 @@ SubShader {
         min(abs(abs(rowDepth)-2.546),abs(abs(rowDepth)-5.962))<.024 ? 1. : 0.;
     half front=max(outer,pane)*(1.-nearFace*.69);
     half light=smoothstep(.014,.28,_Solar.y)*(1.-_LMNight)*(1.-.64*_LMLit);
-    half facade=pane*light*smoothstep(1.2,8.,dist);
+    // The three B-block landing bays sit 38.5 mm proud of the classroom panes.
+    // Apply the same outside daylight response on the front of all 15 bays.
+    // Keep opposite views from the stair landings and the night transmission.
+    float tower=min(abs(p.x+54.)/2.67,min(abs(p.x+21.1385)/2.56,abs(p.x-17.285)/1.84));
+    half landing=(tower<1. && abs(p.z-48.0065)<.004 && baseNormal.z>.98) ? 1. : 0.;
+    half facade=max(pane,landing*1.000)*light*smoothstep(1.2,8.,dist);
     half reflection=lerp(.069,.134,front);
     // Only the inclined west face above the mezzanine has the cool reflective
     // film visible in P27 and P48. The view from the gallery stays clear.

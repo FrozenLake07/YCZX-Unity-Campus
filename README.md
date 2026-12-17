@@ -13,6 +13,21 @@
 解压后用 Blender 5.3 打开 `LuMing.blend`，在场景列表中选择「鹿鸣路 17 · 四季」即可编辑校园。贴图已嵌入文件中。想预览不同的光照，可以把时间轴从第 1 帧移到第 96 帧。
 
 仓库中的 [`Assets/Art/Campus.lum`](Assets/Art/Campus.lum) 是导出给 Unity 使用的校园模型数据。修改 `.blend` 后，Unity 场景不会自动同步。当前模型包仅包含可编辑源文件、授权说明和 CC0 正文。
+
+## 更新日志
+
+### v17.4 · 春日紫藤与樱花
+
+[下载 Windows 版 v17.4](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.4/YCZX-Unity-Campus-v17.4-Windows-x64.zip) · [下载 Blender 模型 v17.4](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.4/YCZX-Blender-Campus-v17.4.zip) · [版本详情](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/tag/v17.4)
+
+- 从教学楼到弯道和廊尾，重做紫藤长廊的木架、老藤、花穗、长椅和花池。重新铺设廊下石板与亭内地面，修整坡口和砖缝。
+- 校正教学楼 A 旁的粉樱、半圆连廊和鹿鸣湖畔的白花树，补充近景花瓣、花苞和花蕊。按 `F6` 切换到春季即可赏花。
+- 调整湖岸植被、林荫路树冠和教学楼玻璃，减轻移动时的闪烁。此版 `Campus.lum` 为 1,308,346,032 字节，约 1,248 MiB。
+
+### [v17.3](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/tag/v17.3) · 校园实景校准
+
+- 调整教学楼窗洞、楼梯、体育馆看台、校园铺装和夜间照明，补充湖畔植物、校园周边远景与实景对照机位。
+
 ## 在 Unity 中运行
 
 工程使用 Unity `2022.3.62f3c1` 和内置渲染管线，建议在安装了中文字体的 Windows 电脑上运行。

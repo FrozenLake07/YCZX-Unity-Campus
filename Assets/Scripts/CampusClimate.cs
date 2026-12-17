@@ -35,7 +35,7 @@ public sealed class CampusClimate : MonoBehaviour
         roadEdge=Map("LMRoadEdge",4096,FilterMode.Bilinear);
         if(!owner.Automated){
             Hour=Mathf.Repeat(PlayerPrefs.GetFloat("Hour10",10),24);
-            Season=Mathf.Clamp(PlayerPrefs.GetInt("Season10",1),0,3);
+            Season=Mathf.Clamp(PlayerPrefs.GetInt("Season10",0),0,3);
             Weather=Mathf.Clamp(PlayerPrefs.GetInt("Weather10",0),0,4);
             Rate=Mathf.Clamp(PlayerPrefs.GetFloat("Rate10",2),.25f,60);
             Auto=PlayerPrefs.GetInt("Auto10",0)>0;

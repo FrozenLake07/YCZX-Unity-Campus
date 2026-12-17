@@ -105,6 +105,7 @@ SubShader {
     o.ws=mul(unity_ObjectToWorld,v.vertex).xyz;
     o.relative=o.ws-_WorldSpaceCameraPos;
     o.botanical=0.;
+    if(!lmFloweringVisible(v.color.a,_LMSeason))o.pos=0.;
     if(abs(v.color.a*255.-185.)<.5){
         if(!lmLotusVisible(v.color.b,_LMSeason))o.pos=0.;
         o.botanical=mul(v.botanical,(float3x3)unity_WorldToObject);
@@ -202,6 +203,12 @@ SubShader {
     float2 uv=topPlane?p.xz:(sidePlane?p.zy:p.xy);
     half3 b=i.tint.rgb;
     int k=(int)(i.tint.a*255+.5);
+    // Only the decals on the eleven trees along the curved walk use this colour.
+    // Keep the bark and the permanently whitewashed campus trees independent.
+    if(k==194){ b=_LMSeason<.5?b:half3(.653,.648,.594); k=0; }
+    bool vineBlade=k==192;
+    if(vineBlade || k==196)k=10;
+    if(k==193)k=4;
     bool pergolaGranite=k==176;
     if(pergolaGranite) k=3;
     int solid=k==0?(int)(i.finish.y+.5):0;
@@ -288,13 +295,15 @@ SubShader {
       diffuse=.23+.68*abs(dot(n,l));geom=saturate(dot(n,l));
       indirect+=b*half3(.314,.248,.198)*(1.-_LMNight)*(.38+.62*saturate(-dot(n,l)));
       if(b.r>.52&&b.g<.25)b*=half3(1.13,.695,.79);
-    }else if(k==34){
-      // Blossoms are deepest in spring. Autumn seed cases are duller than the petals.
-      if(_LMSeason>2.5)clip(-1);
-      half g=dot(b,half3(.249,.603,.148));
-      b=lerp(b,half3(.729,.605,.92)*g,_LMSeason>.5?.47:.19);
-      if(_LMSeason>1.5)b=half3(.376,.256,.152)*g;
-      diffuse=.35+.58*abs(dot(n,l));rough=.824;
+    }else if(k==34 || k==195){
+      // Separate authored lilac racemes and cherry petals. Preserve the white
+      // throats and closed violet tips in direct light and in the lee of a beam.
+      bool pedicel=b.b<.205 && b.b<b.r && b.r<.285;
+      half back=saturate(dot(-v,l));
+      half transmitted=pedicel?.055:(.17+.21*back*back);
+      diffuse=.25+.63*abs(dot(n,l));
+      indirect+=b*transmitted*(1.-_LMNight)*(.53+.47*saturate(-dot(n,l)));
+      rough=pedicel?.74:.63;spec=.022;reflectivity=.017;
     }else if(k==35){
       float2 q=uv*.452;
       b=LM_WRAP(_SoilBase,q).rgb*half3(.91,.886,.824);
@@ -491,8 +500,13 @@ SubShader {
           if(pergolaGranite){
               half grain=LM_WRAP(_Chips,uv*.684).r-.508;
               half flakes=LM_WRAP(_Chips,uv*1.26).r-.508;
-              b*=clamp(1.+2.53*flakes+.45*grain,.344,1.70);
-              rough=clamp(rough+.25*flakes,.376,.839);
+              // P33 flame-textured granite. The clipped slabs already have
+              // individual 4.5 mm joints. No second square grid over the curved path.
+              half crystals=LM_WRAP(_Chips,float2(uv.x+uv.y,uv.y-uv.x)*.457).r-.508;
+              half grainTint=clamp(1.+3.3*flakes+1.04*grain+1.52*crystals,.297,1.79);
+              b*=grainTint*half3(.976,.994,1.044);
+              rough=clamp(rough+.22*flakes+.16*crystals,.487,.844);
+              slope+=half2(crystals,flakes)*.24;
           }
           b*=half3(.733,.714,.689);
       }
@@ -581,7 +595,12 @@ SubShader {
           spec=.043;
           rough=.616;
       }
-      b=foliage(b,.5,k==12?.09:saturate((b.g-b.r*.65)*28));
+      if(vineBlade){
+        // The spring flush is pale alongside the first flowers, turning ochre in autumn.
+        half value=dot(b,half3(.28,.58,.14));
+        b=lerp(b,value*(_LMSeason<.5?half3(.98,1.26,.39):half3(1.62,.94,.275)),_LMSeason<.5?.41:_LMSeason>1.5?.74:0.);
+        diffuse=.48+.50*abs(dot(n,l)); rough=.61;
+      }else b=foliage(b,.5,k==12?.09:saturate((b.g-b.r*.65)*28));
       if(k==10 && b.r>b.g*1.35 && b.r>.052){
         half value=dot(b,half3(.48,.39,.13));
         half3 seasonal=_LMSeason<.5?half3(1.38,1.13,.411):_LMSeason<1.5?half3(.521,1.108,.32):_LMSeason<2.5?half3(2.29,.32,.081):half3(.83,.592,.417);
@@ -1001,7 +1020,8 @@ SubShader {
   float _LMSeason, _LMQuality;
   float4 vert(vin v):SV_POSITION{UNITY_SETUP_INSTANCE_ID(v);
     if(abs(v.color.a*255.-185.)<.45 && !lmLotusVisible(v.color.b,_LMSeason))return float4(0,0,0,0);
-    if((abs(v.color.a*255.-34.)<.45 || abs(v.color.a*255.-187.)<.45 || abs(v.color.a*255.-183.)<.45) && _LMSeason>2.5)return float4(0,0,0,0);
+    if(!lmFloweringVisible(v.color.a,_LMSeason))return float4(0,0,0,0);
+    if((abs(v.color.a*255.-187.)<.45 || abs(v.color.a*255.-183.)<.45) && _LMSeason>2.5)return float4(0,0,0,0);
     cloth13(v.vertex,v.color.a);
     if(_LMSeason<2.5 && v.color.a<.001 && all(abs(v.color.rgb*255.-float3(27.,69.,58.))<.49)){
         // The two trunk wraps at the sports hall are only present in the winter reference.
