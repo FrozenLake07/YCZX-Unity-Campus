@@ -82,12 +82,12 @@ Shader "Luming/WeatherParticle" {
      float s, c;
      sincos(angle, s, c);
      float flutter = .64 + .36*abs(sin(1.6*angle + 3.4*r.z));
-     float size = max(.008 + .023*r.y*r.y, 1.44*minimum);
+     float size = max(.0025 + .0074*r.y*r.y, 1.06*minimum);
      float2 offset = q * float2(1., flutter) * size;
      view.xy += float2(c*offset.x-s*offset.y, s*offset.x+c*offset.y);
      color = lerp(float3(1.067,1.095,1.123),float3(.30,.39,.52),_WXParams.z);
-     opacity = (.52 + .43*r.z) * flutter;
-     o.softness = saturate((range-4.)*.116 + .36*r.w);
+     opacity = (.40 + .39*r.z) * flutter;
+     o.softness = saturate(.31 + (range-2.)*.104 + .36*r.w);
     } else {
      float3 velocity = mul((float3x3)UNITY_MATRIX_V, float3(wind.x, -speed, wind.y));
      // Project the actual wind velocity, including foreshortening with pitch.

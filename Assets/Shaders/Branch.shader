@@ -7,39 +7,55 @@ SubShader {
  #include "Luming.cginc"
  #include "Grove.cginc"
  sampler2D _Bark;
+ sampler2D _LMBarkRough;
+ sampler2D _LMSecondBarkN;
+ sampler2D _LMPineBark, _LMPineBarkN, _LMPineBarkR;
+ sampler2D _LMPineTwig, _LMPineTwigN, _LMPineTwigR, _LMPineAlpha;
+ // Use the original OpenGL normal texture with the UV orientation of the
+ // source loops. This also handles mirrored and non-uniform root transforms.
+ float3 pineDetail(float3 ws,float3 n,float2 uv,float3 bump){
+    float3 a=ddx(ws),b=ddy(ws);
+    float2 x=ddx(uv),y=ddy(uv);
+    float3 p=cross(b,n),q=cross(n,a);
+    float3 t=p*x.x+q*y.x;
+    float3 w=p*x.y+q*y.y;
+    float scale=rsqrt(max(1.e-18,max(dot(t,t),dot(w,w))));
+    float3 v=n*max(.24,bump.z)+(t*bump.x+w*bump.y)*scale;
+    return v*rsqrt(max(1.e-8,dot(v,v)));
+ }
+ // A scalar height using metres, projected along the actual growth chart.
+ // Differentiate it in the surface plane. The sign of the Jacobian handles
+ // the two sides of curved twigs and the leaf reverse without flipping UVs.
+ float3 plantRelief(float3 pos,float3 n,float height){
+    float3 dx=ddx(pos),dy=ddy(pos);
+    float3 a=cross(dy,n),b=cross(n,dx);
+    float determinant=dot(a,dx);
+    float3 slope=(a*ddx(height)+b*ddy(height))*sign(determinant);
+    float3 v=n*max(1.e-10,abs(determinant))-slope;
+    return v*rsqrt(max(dot(v,v),1.e-20));
+ }
  struct Input {
     float4 vertex:POSITION;
     float4 attrib:TEXCOORD0;
-    float3 leaf:TEXCOORD1;
+    float4 leaf:TEXCOORD1;
     half4 tint:COLOR;
     UNITY_VERTEX_INPUT_INSTANCE_ID
  };
  float3 moveBranch(Input v){
     float h=v.attrib.w;
-    // The two campus coppice templates use an eight-sided root collar
-    // followed by five smaller intersecting stem rings. Match only the
-    // source cross section at that fork, before nonuniform instance scale.
-    float4 local=v.vertex;
-    if(v.tint.a<.006 && h>.076 && h<.108){
-        bool mature=local.y>.46;
-        float2 center=mature?float2(.0573,.03247):float2(.030,.017);
-        float split=mature?.590:.295;
-        float2 radius=local.xz-center;
-        float fraction=length(radius)/(mature?.12797:.067);
-        if(abs(local.y-split)<(mature?.035:.023)){
-            if(abs(fraction-1.)<.012){
-                // The old top cap was 46 percent wider than the branch.
-                local.xz=center+radius*.716;
-            }else if(abs(fraction-.66)<.055){
-                // Embed the five new stems inside the collar, so the bark
-                // continues smoothly rather than exposing the horizontal cap.
-                local.xz=center*.966+radius*1.029;
-                local.y-=mature?.045:.0225;
-            }
-        }
-    }
-    float3 p=mul(unity_ObjectToWorld,local).xyz;
+    // The source mesh already includes the expanded, welded root collars.
+    float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
     float3 root=unity_ObjectToWorld._m03_m13_m23;
+    if(v.tint.a>.0215){
+        if(_LMTest17<1.5)p.x+=crownWind(root)*(.019+.027*_LMWet)*h*h;
+        return p;
+    }
+    if(bankWhiteTree(root.xz)){
+        float y=p.y-root.y;
+        p.y+=bankHeight(y);
+        if(_LMTest17<1.5)p.x+=crownWind(root)*smoothstep(1.52,4.6,y)*(.024+.047*_LMWet);
+        return p;
+    }
     // The ground ring flares while the original root and first fork stay fixed.
     if(v.tint.a<.0098 && h<.082){
         float2 d=p.xz-root.xz;
@@ -47,21 +63,43 @@ SubShader {
         float base=1.-smoothstep(.003,.079,h);
         p.xz+=d*(.104+.056*rib)*base;
     }
+    p.z+=westReach(root.xz,p);
+    float turn=groveSeed(root.xz)*6.28318;
+    // The planted foot and first fork never drift. Local upper branches lean
+    // independently with their own leaf stalks, inside the authored footprint.
+    float spread=smoothstep(.23,.78,h);
+    float sway=sin(turn+.51*p.y);
+    p.x+=.098*spread*sway;
+    p.y+=.046*spread*sin(turn+dot(p.xz-root.xz,float2(.95,.66)));
     float wave=crownWind(p)+.086*sin(_Time.y*1.74+root.x*.82+root.z*1.38);
-    float tip=sin(_Time.y*3.39+v.leaf.z*45.3+wave)*v.leaf.y;
-    p.x+=(wave*h*h+.16*tip)*(.024+.047*_LMWet);
+    float tip=v.tint.a>.0098&&v.tint.a<.014?sin(_Time.y*3.39+v.leaf.z*45.3+wave)*v.leaf.y:0.;
+    if(_LMTest17<1.5)p.x+=(wave*h*h+.16*tip)*(.024+.047*_LMWet);
     return p;
  }
  // Shed whole leaves, never cubical chunks cut out of the tree. A mesh
  // without a blade chart keeps its leaves and falls back to vertex colour.
- void shed(float variation,float seed){
-    if(_LMSeason>2.5 && variation>0.)clip(frac(variation+seed)-.69);
+ void shed(float variation,float seed,float plane){
+    if(_LMSeason>2.5 && variation>0.)clip(frac(variation+seed)-lerp(.69,.994,plane));
+ }
+ // Trilinear interpolation in the bark itself avoids a vertical texture
+ // seam where a pollarded branch leaves the outer edge of the trunk.
+ float barkNoise(float3 p){
+    float3 q=floor(p),f=frac(p);
+    f=f*f*(3.-2.*f);
+    float h=dot(q,float3(1.,57.,113.));
+    float4 k=h+float4(0.,1.,57.,58.);
+    float4 a=frac(sin(k)*43758.5453);
+    float4 b=frac(sin(k+113.)*43758.5453);
+    float4 v=lerp(a,b,f.z);
+    return lerp(lerp(v.x,v.y,f.x),lerp(v.z,v.w,f.x),f.y);
  }
  // A diamond is a chart, not an exact outline. Round the two shoulders
  // of simple leaves. Nine-vertex plane-tree fans retain their lobed contour.
  float4 leafChart(Input v,float3 p){
+    if(v.tint.a>.014)return float4(v.leaf.xyz,0.);
+    if(v.tint.a<.0098)return v.leaf;
     float side=step(abs(v.leaf.y-.45),.002)*abs(v.leaf.x);
-    return float4(v.leaf,side*saturate((11.5-distance(p,_WorldSpaceCameraPos))*.2));
+    return float4(v.leaf.xyz,side*saturate((11.5-distance(p,_WorldSpaceCameraPos))*.2));
  }
  void bladeEdge(float4 blade){
     if(blade.w>.31){
@@ -90,19 +128,37 @@ SubShader {
     float4 growth:TEXCOORD2;
     SHADOW_COORDS(3)
     float4 leaf:TEXCOORD4;
-    half3 crown:TEXCOORD5;
+    half4 crown:TEXCOORD5;
+    float2 root:TEXCOORD6;
   };
   Data vert(Input v){
     UNITY_SETUP_INSTANCE_ID(v);
     Data o;
     float3 root=unity_ObjectToWorld._m03_m13_m23;
+    o.root=root.xz;
     float3 p=moveBranch(v);
     float h=v.attrib.w;
     float seed=groveSeed(root.xz);
     o.pos=UnityWorldToClipPos(p);o.ws=p;
     o.tint=half4(GammaToLinearSpace(v.tint.rgb),v.tint.a);
     o.normal=UnityObjectToWorldNormal(v.attrib.xyz);
-    o.growth=float4(groveWeight(root.xz),h,seed,1.-saturate((distance(p,_WorldSpaceCameraPos)-4.)*.13));
+    if(bankWhiteTree(root.xz)){
+        float sourceY=mul(unity_ObjectToWorld,v.vertex).y-root.y;
+        o.normal.y/=bankSlope(sourceY);
+        o.normal=normalize(o.normal);
+    }
+    if(v.tint.a<=.0215 && p.y>6.14 && westRow(root.xz)){
+        float3 src=mul(unity_ObjectToWorld,v.vertex).xyz;
+        float2 grad=westBend(root.xz,src).yz;
+        // Inverse transpose of the actual bough warp. Its determinant
+        // is 1 + grad.y, always positive, even at the innermost shoots.
+        float3 objectN=o.normal;
+        objectN.z/=1.+grad.y;
+        objectN.y-=grad.x*objectN.z;
+        o.normal=normalize(objectN);
+    }
+    float coverage=v.tint.a>.0215?1.:groveWeight(root.xz);
+    o.growth=float4(coverage,h,seed,1.-saturate((distance(p,_WorldSpaceCameraPos)-4.)*.13));
     o.leaf=leafChart(v,p);
     // Rounded crown normals modulate local leaf normals. Outer branches pick
     // up directional light while the underside retains a cool, shaded core.
@@ -114,7 +170,7 @@ SubShader {
     half incidence=saturate(dot(radial,light)*.65+.49);
     half back=saturate(dot(view,light));
     back*=back;
-    o.crown=half3(incidence,back*back,saturate(.51+.48*radial.y));
+    o.crown=half4(incidence,back*back,saturate(.51+.48*radial.y),v.leaf.w);
     TRANSFER_SHADOW(o);
     return o;
   }
@@ -124,20 +180,81 @@ SubShader {
     half3 n=i.normal*rsqrt(max(dot(i.normal,i.normal),.0001));
     half3 light=_WorldSpaceLightPos0.xyz;
     half h=i.growth.y,seed=i.growth.z;
+    if(i.leaf.w< -1.5)shed(i.leaf.z,seed,i.leaf.w< -2.5?1.:0.);
     half3 c=i.tint.rgb;
     half skyUp=.5+.5*n.y;
     half sun=saturate(.11+.89*dot(n,light));
     half3 transmission=0;
     half shadow=SHADOW_ATTENUATION(i);
-    UNITY_BRANCH if(kind==3){
-       shed(i.leaf.z,seed);
+    int qa=(int)(_LMTest17+.5);
+    float2 checkUV=i.leaf.xy;
+    half rough=.54;
+    UNITY_BRANCH if(kind>=4){
+       // These are the two authored evergreen forms. The transparency of
+       // individual shoots is identical in the colour and depth programs.
+       bool twig=kind>=5;
+       float2 uv=i.leaf.xy;
+       half3 map;
+       if(twig){
+           clip(tex2D(_LMPineAlpha,uv).r-.39);
+           c*=tex2D(_LMPineTwig,uv).rgb;
+           map=tex2D(_LMPineTwigN,uv).xyz*2.-1.;
+           rough=tex2D(_LMPineTwigR,uv).r;
+       }else if(i.leaf.z>.5){
+           // The small tree's secondary bark chart comes from UV_map_01.
+           c*=tex2D(_Bark,uv).rgb;
+           map=tex2D(_LMSecondBarkN,uv).xyz*2.-1.;
+           rough=tex2D(_LMBarkRough,uv).r;
+       }else{
+           c*=tex2D(_LMPineBark,uv).rgb;
+           map=tex2D(_LMPineBarkN,uv).xyz*2.-1.;
+           rough=tex2D(_LMPineBarkR,uv).r;
+           if(bankWhiteTree(i.root)){
+               // Follow the bark fissures under the patchy coat. All samples
+               // are fixed relative to the same trunk even in motion.
+               float3 local=i.ws-float3(27.559,-.162,-217.034);
+               float irregular=.068*(barkNoise(local*36.)-.5);
+               float edge=max(.0025,fwidth(local.y)*.69);
+               half area=1.-smoothstep(.8-edge,.8+edge,local.y+irregular);
+               half bark=dot(c,half3(.2126,.7152,.0722));
+               half coat=area*lerp(.22,.92,smoothstep(.027,.127,bark));
+               c=lerp(c,half3(.64,.647,.623),coat);
+               c*=lerp(.70,1.,smoothstep(-.02,.09,local.y));
+               rough+=.076*coat;
+           }
+       }
+       if(qa!=9)n=pineDetail(i.ws,n,uv,map);
+       half3 eye=normalize(_WorldSpaceCameraPos-i.ws);
+       n*=dot(n,eye)<0.?-1.:1.;
+       rough=qa==10?.5:clamp(rough-.126*_LMWet,.23,.96);
+       skyUp=saturate(.46+.38*n.y+.13*h);
+       half nl=dot(n,light);
+       half spec=pow(saturate(dot(n,normalize(eye+light))),lerp(62.,9.,rough));
+       sun=saturate(.075+.87*nl)+spec*(1.-rough)*.24;
+       if(twig){
+           half tint=kind==6?.48:i.leaf.z>.5?.58:.085;
+           if(kind==6 && _LMSeason>1.5 && _LMSeason<2.5)tint*=1.-.86*westBank(i.root);
+           c=foliage(c,seed,tint);
+           c*=lerp(half3(.76,.86,.87),half3(1.09,1.06,.90),i.crown.z)*(.96+.16*seed);
+           c+=half3(.007,.012,.004)*(.53+.47*h);
+           transmission=half3(.35,.40,.15)*saturate(-nl)*(.42+.58*i.crown.x);
+       }
+       c*=1.-.18*_LMWet;
+       c=lerp(c,half3(.735,.795,.84),_LMSnow*saturate(n.y)*(.36+.57*i.crown.z));
+    }else if(kind==3){
+       shed(i.leaf.z,seed,i.crown.w);
        bladeEdge(i.leaf);
        half jitter=frac(i.leaf.z+seed*.67);
        half exposed=i.crown.x;
        half top=i.crown.z;
        half front=abs(dot(n,light));
+       half3 eye=normalize(_WorldSpaceCameraPos-i.ws);
+       half underside=step(dot(eye,n),0.);
+       n*=1.-2.*underside;
        half area=.5+.5*top;
        c=leafSeason(c,seed,jitter);
+       if(i.crown.w>.5)c=westLeaf(c,i.root,i.ws,seed,jitter,top);
+       c*=lerp(half3(1.,1.,1.),half3(1.135,1.146,1.205),underside);
        c*=lerp(half3(.79,.91,.99),half3(1.06,1.02,.88),top)*(.90+.16*jitter);
        // Per-branch light pockets vary more slowly than individual blades.
        // This keeps the upper canopy legible when many leaves are subpixel.
@@ -148,6 +265,8 @@ SubShader {
        sun=(.21+.56*front)*(.29+.71*exposed);
        sun*=.76+.47*pocket;
        transmission=half3(1.13,1.03,.51)*i.crown.y*(.19+.42*front)*area;
+       if(i.crown.w>.5 && _LMSeason>1.5 && _LMSeason<2.5 && westRow(i.root))
+           transmission+=half3(.47,.43,.195)*i.crown.y*(.42+.58*exposed);
        if(_LMQuality>.5){
           // Screen-filter the midrib and oblique veins before a leaf becomes
           // sub-pixel. Adjacent triangles share the same petiole and tip.
@@ -156,6 +275,7 @@ SubShader {
           half fade=saturate(1.-width*2.2)*i.growth.w*step(.00001,i.leaf.z);
           float axis=1.-smoothstep(.008,.046+width*.48,x);
           float side=abs(frac(y*6.7-x*1.45)-.5);
+          side=lerp(side,min(abs(y-x*.624),abs(y-x*.277))*2.9,i.crown.w);
           half veins=(1.-smoothstep(.014,.098+width*.52,side))*saturate(1.-width*6.5);
           c*=1.+fade*(.24*axis+.085*veins-.11*x+.09*(y-.5));
        }
@@ -165,7 +285,10 @@ SubShader {
        // Both faces are visible. Warm backlight is confined to the thin blade.
        c*=.968+.067*veinFold;
        transmission*=.84+.24*veinFold;
-       transmission+=half3(.074,.118,.038)*saturate(-dot(n,light))*(.57+.43*top);
+       transmission+=half3(.22,.26,.096)*saturate(-dot(n,light))*(.57+.43*top);
+       rough=lerp(.54,.30,_LMWet);
+       half shine=pow(saturate(dot(n,normalize(eye+light))),lerp(22.,58.,_LMWet));
+       transmission+=shine*(.093+.158*_LMWet)*exposed;
        c*=1.-.16*_LMWet;
        skyUp=lerp(skyUp,saturate(n.y),.21);
        c=lerp(c,half3(.723,.785,.831),_LMSnow*top*(.34+.59*abs(n.y)));
@@ -180,36 +303,100 @@ SubShader {
        half2 blend=n.xz*n.xz;
        blend*=blend;
        half weight=(blend.x+.012)/(blend.x+blend.y+.024);
+       checkUV=weight>.5?uvX:uvZ;
        half3 bark=lerp(barkZ,barkX,weight);
+       // XY comes from the original Blender ring. Convert to cyclic U
+       // per-fragment, avoiding a stripe at atan2's +/-pi boundary.
+       float along=smoothstep(.007,.043,length(i.leaf.xy))*step(i.leaf.w,-.5);
+       float2 axis=float2(atan2(i.leaf.y,i.leaf.x+1.e-10)*.159154943+.5,i.leaf.z*.89);
+       float2 dry=axis+offset;
+       float2 gradX=ddx(dry),gradY=ddy(dry);
+       gradX.x-=round(gradX.x);
+       gradY.x-=round(gradY.x);
+       bark=lerp(bark,tex2Dgrad(_Bark,dry,gradX,gradY).rgb,along);
+       if(along>.5)checkUV=axis;
        half textureLight=dot(bark,half3(.33,.59,.08));
        half fissure=1.-smoothstep(.023,.058,textureLight);
        half pale=smoothstep(.088,.150,textureLight);
        half relief=clamp((textureLight-.068)*7.8,-.45,.51);
+       rough=clamp(.77-relief*.19-.21*_LMWet,.42,.92);
+       // P22/P23. Autumn in these two rows shows the same mottled bark
+       // down to the bed. Keep the lime coat elsewhere and in other seasons.
+       if(kind==1 && _LMSeason>1.5 && _LMSeason<2.5 && westRow(i.root)){
+           kind=2;
+           c=half3(.187,.149,.103);
+       }
+       if(_LMBarkReady>.5){
+          half r=lerp(tex2D(_LMBarkRough,uvZ).r,tex2D(_LMBarkRough,uvX).r,weight);
+          r=lerp(r,tex2Dgrad(_LMBarkRough,dry,gradX,gradY).r,along);
+          rough=lerp(kind==1?.66:.545,.92,saturate(r))-.213*_LMWet;
+       }
+       if(qa==10)rough=.5;
        half3 live=bark*half3(1.17,1.29,1.46);
        live=lerp(live,c*(.96+relief),.24);
        if(kind==1){
            // Existing limewash remains species-specific. Cracks reveal the
            // bark through the thin coat and the base darkens at the soil.
-           half3 lime=half3(.492,.501,.451)*(.988+.39*relief);
-           half coat=saturate(.976-.58*fissure-.115*pale);
+           half3 lime=half3(.568,.580,.526)*(.988+.31*relief);
+           if(westRow(i.root))lime*=half3(.909,.893,.847);
+           half coat=saturate(.986-.43*fissure-.093*pale);
            c=lerp(bark*1.18,lime,coat);
        }else{
            c=live;
-           if(kind==2)c=lerp(c,half3(.276,.251,.178),pale*.52);
+           if(kind==2){
+               float3 q=i.ws*float3(7.19,5.07,7.19)+seed*37.;
+               if(westRow(i.root))q.y=i.ws.y*3.76+seed*37.;
+               float mottled=.55*barkNoise(q)+.25*barkNoise(q*2.53)+.14*barkNoise(q*6.1)+.06*barkNoise(q*13.7);
+               mottled+=.048*relief;
+               float a=max(.014,min(.080,fwidth(mottled)));
+               half3 plates=lerp(half3(.103,.097,.072),half3(.214,.195,.139),
+                                 smoothstep(.421-a,.421+a,mottled));
+               plates=lerp(plates,half3(.288,.289,.207),smoothstep(.509-a,.509+a,mottled));
+               plates=lerp(plates,half3(.448,.429,.319),smoothstep(.58-a,.58+a,mottled));
+               if(westRow(i.root)){
+                   half3 honey=lerp(half3(.201,.144,.093),half3(.458,.378,.241),
+                                     smoothstep(.352,.636,mottled+.064*seed));
+                   plates=lerp(plates,honey,.61);
+               }
+               // New shoot bark is darker and less strongly plated.
+               half mature=1.-smoothstep(.34,.79,h);
+               half shoot=(1.-smoothstep(.012,.036,length(i.leaf.xy)))*smoothstep(.28,.47,h);
+               half3 sapwood=half3(.071,.046,.029)*(.88+.24*seed+.29*relief);
+               c=lerp(c,plates*(.935+.39*relief),(.119+.741*mature)*(1.-shoot));
+               c=lerp(c,sapwood,.81*shoot);
+               c*=.89+.11*mature;
+           }
            c*=1.-.163*fissure;
        }
        c*=.58+.42*smoothstep(.003,.069,h);
+       if(qa!=9){
+           float reliefM=relief*(kind==1?.00046:.00119)*i.growth.w;
+           n=plantRelief(i.ws,n,reliefM);
+       }
+       half3 eye=normalize(_WorldSpaceCameraPos-i.ws);
+       half gleam=pow(saturate(dot(n,normalize(eye+light))),lerp(40.,10.,rough));
+       sun=saturate(.095+.905*dot(n,light))+.19*(1.-rough)*gleam;
+       skyUp=.5+.5*n.y;
        c*=1.-.25*_LMWet;
        c=lerp(c,half3(.71,.762,.804),_LMSnow*saturate(n.y)*.85);
     }
+    if(qa>=11&&qa<=13)return foliageCheck(qa,n,shadow);
+    if(qa==3)return half4(c,1);
+    if(qa==4)return half4(rough.xxx,1);
+    if(qa==5)return half4(n*.5+.5,1);
+    if(qa==8){
+        float2 b=floor(checkUV*8.);
+        return half4(lerp(.094,.69,frac((b.x+b.y)*.5)*2.).xxx,1);
+    }
+    if(qa==1)c=.38;
     half3 ambient=groveSky(skyUp);
     c*=ambient+_LightColor0.rgb*(sun+transmission)*(.10+.90*shadow);
     return half4(aerial(c,i.ws),1);
   }
   ENDCG
  }
- // Forward depth textures use the ShadowCaster pass. The instanced renderer
- // has ShadowCastingMode.Off so only the cheap crowns cast the sun shadow.
+ // Perspective camera depth matches colour exactly. The near, solid trees
+ // cast their own sun shadows including the openings between branches.
  Pass {
   Tags {"LightMode"="ShadowCaster"}
   ZWrite On ColorMask 0
@@ -219,19 +406,28 @@ SubShader {
   #pragma fragment fdepth
   #pragma multi_compile_instancing
   #pragma multi_compile_shadowcaster
-  struct DepthOutput {float4 pos:SV_POSITION;float3 state:TEXCOORD0;float4 blade:TEXCOORD1;};
+  struct DepthOutput {float4 pos:SV_POSITION;float4 state:TEXCOORD0;float4 blade:TEXCOORD1;};
   DepthOutput vdepth(Input v){
     UNITY_SETUP_INSTANCE_ID(v);
     DepthOutput o;
     float2 root=unity_ObjectToWorld._m03_m23;
     float3 p=moveBranch(v);
     o.pos=UnityWorldToClipPos(p);o.blade=leafChart(v,p);
-    o.state=float3(groveWeight(root),v.leaf.z,groveSeed(root));
+    float coverage=v.tint.a>.0215?1.:groveWeight(root);
+    if(abs(UNITY_MATRIX_P._m33)>.5){
+        coverage=groveShadowWeight(root);
+        o.pos=UnityApplyLinearShadowBias(o.pos);
+    }
+    bool leaf=v.tint.a>.0098&&v.tint.a<.014;
+    bool stalk=v.leaf.w< -1.5;
+    float plane=leaf?v.leaf.w:(stalk&&v.leaf.w< -2.5?1.:0.);
+    o.state=float4(coverage,(leaf||stalk)?v.leaf.z:0.,groveSeed(root),v.tint.a>.01765?-1.:plane);
     return o;
   }
   half4 fdepth(DepthOutput i):SV_Target{
     if(i.state.x<.99999)clip(i.state.x-stipple(i.pos.xy));
-    shed(i.state.y,i.state.z);
+    if(i.state.w<-.5)clip(tex2D(_LMPineAlpha,i.blade.xy).r-.39);
+    shed(i.state.y,i.state.z,max(0.,i.state.w));
     bladeEdge(i.blade);
     return 0;
   }

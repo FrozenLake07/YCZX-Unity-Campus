@@ -32,7 +32,7 @@ public sealed class Swan : MonoBehaviour
     static readonly float[] Scales = {1.05f,.98f,.298f,.283f,.276f,.262f};
 
     // The editor serializes only references to the original imported meshes.
-    // Transient skin, feet and wave geometry belong to the running player.
+    // Transient skin, feet and ripple sources belong to the running player.
     public static void Populate(Mesh[] shapes, Material opaque)
     {
         if (shapes == null || shapes.Length < 3 || !shapes[0] || !shapes[1] || !shapes[2] || !opaque)
@@ -102,7 +102,8 @@ public sealed class Swan : MonoBehaviour
     // The expanded exclusion around the hooded boat includes both ends of the hull.
     const float West=26.32f, East=62.5f, Opening=33.38f;
     const float South=-211.2f, North=-176.84f, Low=-195.10f, High=-189.25f;
-    const float Left=38.12f, Right=41.53f, Bottom=-196.43f, Top=-190.34f;
+    // Hull projected X range after mooring adjustment is 38.47 to 40.92 m.
+    const float Left=37.53f, Right=42.11f, Bottom=-196.43f, Top=-190.34f;
     static readonly Vector2[] Corners = {
         new Vector2(Opening+.41f,Low+.42f), new Vector2(Opening+.41f,High-.42f),
         new Vector2(Left-.47f,Bottom-.47f), new Vector2(Right+.47f,Bottom-.47f),
@@ -509,7 +510,7 @@ public sealed class Swan : MonoBehaviour
     }
     Transform hinge,bend,bill;
     Transform[] feet;
-    Mesh skin,web,waves;
+    Mesh skin,web;
     Transform watcher;
     void Start()
     {
@@ -520,7 +521,7 @@ public sealed class Swan : MonoBehaviour
         var mat=original.sharedMaterial;
         Rig(original);
         MakeFeet(mat);
-        MakeWaves(mat);
+        for (int j=0;j<Rings;j++) age[j]=Lifetime;
         emit=.012f+.044f*number;
     }
     void Update()
@@ -710,92 +711,69 @@ public sealed class Swan : MonoBehaviour
         }
     }
 
-    const int Rings=3, Segments=32;
-    static readonly Vector2[] circle=Circle(1),lobes=Circle(4);
-    static Vector2[] Circle(int k)
-    {
-        var p=new Vector2[Segments];
-        for(int j=0;j<Segments;j++) {
-            float a=Tau*j*k/Segments;
-            p[j]=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
-        }
-        return p;
-    }
-    MeshRenderer trail;
-    Vector3[] wavePoints;
+    // The wake belongs to the reflecting surface itself. Each stroke stays
+    // at its point of origin, expanding and dissipating as the bird moves on.
+    const int Rings=3;
+    const float Lifetime=1.37f;
     readonly Vector2[] centres=new Vector2[Rings], headings=new Vector2[Rings];
-    readonly float[] age=new float[Rings];
+    readonly float[] age=new float[Rings], strengths=new float[Rings];
     int ring;
     float emit;
-    void MakeWaves(Material mat)
-    {
-        var t=Child(transform,"划水余纹");
-        waves=new Mesh { name="水纹 · 局部" };
-        waves.MarkDynamic();
-        wavePoints=new Vector3[Rings*Segments*2];
-        var ids=new int[Rings*Segments*6];
-        var colors=new Color32[wavePoints.Length];
-        var normals=new Vector3[wavePoints.Length];
-        for(int i=0;i<Rings;i++) {
-            age[i]=2;
-            for(int j=0;j<Segments;j++) {
-                int a=(i*Segments+j)*2,b=(i*Segments+(j+1)%Segments)*2,k=a*3;
-                ids[k]=a; ids[k+1]=b; ids[k+2]=a+1; ids[k+3]=a+1; ids[k+4]=b; ids[k+5]=b+1;
-                colors[a]=new Color32(109,151,147,0); colors[a+1]=new Color32(185,211,195,0);
-                normals[a]=normals[a+1]=Vector3.up;
-            }
-        }
-        waves.vertices=wavePoints; waves.triangles=ids; waves.colors32=colors; waves.normals=normals;
-        t.gameObject.AddComponent<MeshFilter>().sharedMesh=waves;
-        trail=t.gameObject.AddComponent<MeshRenderer>(); trail.sharedMaterial=mat;
-        trail.shadowCastingMode=ShadowCastingMode.Off; trail.receiveShadows=false;
-    }
+
     void Ripples(float dt,Vector2 dir,float dist2)
     {
+        for(int j=0;j<Rings;j++) age[j]+=dt;
         emit-=dt;
+        if (emit>0 || Land>=.2f || dist2>=4200) return;
         float activity=Mathf.Clamp01(Speed*1.33f+dip*.48f);
-        if (emit<=0 && Land<.2f && dist2<4200) {
-            emit=(.87f-.44f*activity)*(1+.082f*Mathf.Sin(clock*1.28f+phase));
-            centres[ring]=pos-dir*(.151f*size); headings[ring]=dir; age[ring]=0;
-            ring=(ring+1)%Rings;
-        }
-        bool any=false;
-        for(int i=0;i<Rings;i++) {
-            age[i]+=dt;
-            if (age[i]<1.37f && dist2<4200) any=true;
-        }
-        trail.enabled=any;
-        if (!any) return;
-        // Each ripple stays at its point of origin while the bird moves on.
-        trail.transform.rotation=Quaternion.identity;
-        float ca=Mathf.Cos(clock*2.35f+phase),sa=Mathf.Sin(clock*2.35f+phase);
-        float elevation=Water+.009f-transform.position.y;
-        for(int i=0;i<Rings;i++) {
-            float u=age[i]/1.37f;
-            Vector2 f=headings[i],r=new Vector2(-f.y,f.x);
-            for(int j=0;j<Segments;j++) {
-                int k=(i*Segments+j)*2;
-                if (u>=1) { wavePoints[k]=wavePoints[k+1]=Vector3.zero; continue; }
-                float c=circle[j].x,s=circle[j].y;
-                Vector2 normal=f*c+r*s;
-                Vector2 p=centres[i]+size*(f*(c*.44f)+r*(s*.239f)+normal*(u*.47f));
-                float wobble=lobes[j].y*ca+lobes[j].x*sa;
-                float w=size*(1-u)*(.0102f+.0075f*wobble)*(1-.5f*c)*(.52f+.48f*activity);
-                if (p.x<31f&&p.x<Edge(p.y)+.034f) w=0;
-                Vector2 delta=p-pos;
-                float h=elevation+.001f*i;
-                wavePoints[k]=new Vector3(delta.x,h,delta.y);
-                wavePoints[k+1]=wavePoints[k]+new Vector3(normal.x,0,normal.y)*w;
+        emit=(.87f-.44f*activity)*(1+.082f*Mathf.Sin(clock*1.28f+phase));
+        centres[ring]=pos-dir*(.151f*size);
+        headings[ring]=dir;
+        strengths[ring]=.52f+.48f*activity;
+        age[ring]=0;
+        ring=(ring+1)%Rings;
+    }
+
+    static readonly int Waterfowl=Shader.PropertyToID("_LMLakeBirds");
+    static readonly int Strokes=Shader.PropertyToID("_LMStrokes");
+    static readonly int Immersion=Shader.PropertyToID("_LMImmersion");
+    readonly Vector4[] hulls=new Vector4[6], wakes=new Vector4[6*Rings], immersion=new Vector4[6];
+    void LateUpdate()
+    {
+        if (number!=0 || flock==null || flock.Length!=6) return;
+        // Sample after all six poses have advanced for this frame, including
+        // paused frames. No separate ribbon mesh, fixed elevation or alpha sort.
+        for (int i=0;i<6;i++) {
+            var bird=flock[i];
+            hulls[i]=immersion[i]=Vector4.zero;
+            for(int j=0;j<Rings;j++) wakes[i*Rings+j]=Vector4.zero;
+            if (!bird || !bird.isActiveAndEnabled)continue;
+            Vector2 f=bird.Forward*bird.size;
+            hulls[i]=new Vector4(bird.pos.x,bird.pos.y,f.x,f.y);
+            immersion[i].w=1f-Mathf.SmoothStep(0f,1f,Mathf.Clamp01(bird.Land*2.65f));
+            for (int j=0;j<Rings;j++) {
+                float u=bird.age[j]/Lifetime;
+                if (u>=1)continue;
+                var c=bird.centres[j];
+                var d=bird.headings[j]*(.03125f+u);
+                wakes[i*Rings+j]=new Vector4(c.x,c.y,d.x,d.y);
+                immersion[i][j]=bird.strengths[j];
             }
         }
-        waves.vertices=wavePoints;
-        waves.bounds=new Bounds(Vector3.zero,new Vector3(8,3,8));
+        Shader.SetGlobalVectorArray(Waterfowl,hulls);
+        Shader.SetGlobalVectorArray(Strokes,wakes);
+        Shader.SetGlobalVectorArray(Immersion,immersion);
+    }
+    void OnDisable()
+    {
+        if (number!=0)return;
+        Array.Clear(hulls,0,hulls.Length);
+        Shader.SetGlobalVectorArray(Waterfowl,hulls);
     }
     void OnDestroy()
     {
         if(feather)Destroy(feather); if (skin) Destroy(skin);
         if (web) Destroy(web);
-        if (waves) Destroy(waves);
     }
 }
 

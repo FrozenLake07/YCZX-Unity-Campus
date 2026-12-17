@@ -21,19 +21,26 @@ public sealed class Daylight:MonoBehaviour {
     Texture2DArray glass;
     void LoadGlass(){
         Shader.SetGlobalFloat("_LMGlassReady",0);
+        Shader.SetGlobalFloat("_LMGlassSlices",0);
         if(!SystemInfo.supports2DArrayTextures)return;
-        const int size=1024*512*4, slices=11;
+        const int size=1024*512*4;
         var file=Resources.Load<TextAsset>("LMGlass");
         if(!file)return;
         try{
             var data=file.GetData<byte>();
-            if(data.Length!=size*slices)throw new System.IO.InvalidDataException("LMGlass");
+            // Accept the legacy atlas as well. The three new hall views are
+            // appended after the original facade and vehicle probes.
+            int slices=data.Length/size;
+            if((slices!=11&&slices!=14)||data.Length!=size*slices)
+                throw new System.IO.InvalidDataException("LMGlass");
             glass=new Texture2DArray(1024,512,slices,TextureFormat.RGBA32,true,true){
-                name="Luming reflected campus",filterMode=FilterMode.Trilinear,wrapMode=TextureWrapMode.Clamp
+                name="Luming reflected campus",filterMode=FilterMode.Trilinear,
+                wrapModeU=TextureWrapMode.Repeat,wrapModeV=TextureWrapMode.Clamp
             };
             for(int s=0;s<slices;s++)glass.SetPixelData(data,0,s,s*size);
             glass.Apply(true,true);
             Shader.SetGlobalTexture("_LMGlass",glass);
+            Shader.SetGlobalFloat("_LMGlassSlices",slices);
             Shader.SetGlobalFloat("_LMGlassReady",1);
         } finally {Resources.UnloadAsset(file);}
     }
@@ -45,6 +52,7 @@ public sealed class Daylight:MonoBehaviour {
     }
     void OnDestroy(){
         Shader.SetGlobalFloat("_LMGlassReady",0);
+        Shader.SetGlobalFloat("_LMGlassSlices",0);
         if(glass)Destroy(glass);
         Shader.SetGlobalFloat("_BounceReady",0);
         if(campus)Destroy(campus);

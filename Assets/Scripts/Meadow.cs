@@ -49,6 +49,65 @@ public sealed class Meadow : MonoBehaviour
             return (m&0xffffff)/16777216f;
         }
     }
+    // Fold only isolated living blades whose basal pair sits at ground level.
+    // Stalks, connected plants, flowers and fallen leaves retain their topology.
+    // The existing endpoints are retained. Extra vertices model the arched
+    // cross-section, so the ridge catches side light without moving the root.
+    static Mesh Blades(string name,Vector3[] src,Color32[] green,List<Vector4> autumn,int[] faces)
+    {
+        var pos=new List<Vector3>(src);
+        var color=new List<Color32>(green);
+        var dry=new List<Vector4>(autumn);
+        var foot=new List<Vector4>(src.Length*2);
+        var idx=new List<int>(faces.Length*3);
+        var use=new int[src.Length];
+        for(int i=0;i<src.Length;i++)foot.Add(Vector4.zero);
+        foreach(int j in faces)use[j]++;
+        void Face(int a,int b,int c){idx.Add(a);idx.Add(b);idx.Add(c);}
+        int Add(int low,int high,Vector3 p,Vector4 origin,float side){
+            int j=pos.Count;
+            pos.Add(p);
+            color.Add(Color32.Lerp(green[low],green[high],.52f));
+            dry.Add(Vector4.Lerp(autumn[low],autumn[high],.52f));
+            origin.w=side;
+            foot.Add(origin);
+            return j;
+        }
+        for(int i=0;i<faces.Length;i+=3){
+            int a=faces[i],b=faces[i+1],tip=faces[i+2];
+            if(src[a].y>src[tip].y){int j=a;a=b;b=tip;tip=j;}
+            if(src[b].y>src[tip].y){int j=b;b=a;a=tip;tip=j;}
+            if(use[a]!=1||use[b]!=1||use[tip]!=1||autumn[a].w>.5f||
+               Mathf.Max(src[a].y,src[b].y)>.007f||src[tip].y<.012f){
+                Face(a,b,tip);continue;
+            }
+            Vector3 edge=src[b]-src[a];
+            Vector3 centre=(src[a]+src[b])*.5f;
+            Vector3 axis=src[tip]-centre;
+            if(edge.sqrMagnitude<.00000001f||edge.sqrMagnitude>.00045f){
+                Face(a,b,tip);continue;
+            }
+            var origin=new Vector4(centre.x,centre.y,centre.z,1f);
+            foot[a]=foot[b]=foot[tip]=origin;
+            float size=edge.magnitude;
+            Vector3 fold=Vector3.Cross(axis,edge).normalized*size;
+            // The ridge and midpoints curve up before the original tip.
+            Vector3 mid=centre+axis*.52f+Vector3.up*axis.y*.125f;
+            Vector3 half=edge*.34f;
+            int left=Add(a,tip,mid-half,origin,1f);
+            int right=Add(b,tip,mid+half,origin,1f);
+            int rib=Add(a,tip,mid+fold*.16f,origin,2f);
+            Face(a,b,rib);Face(a,rib,left);Face(b,right,rib);
+            Face(left,rib,tip);Face(rib,right,tip);
+        }
+        var mesh=new Mesh{name=name};
+        if(pos.Count>65535)mesh.indexFormat=IndexFormat.UInt32;
+        mesh.SetVertices(pos);mesh.SetColors(color);mesh.SetUVs(0,dry);mesh.SetUVs(1,foot);
+        mesh.SetTriangles(idx,0);
+        var bounds=mesh.bounds;bounds.Expand(.21f);mesh.bounds=bounds;
+        mesh.UploadMeshData(true);
+        return mesh;
+    }
     static Mesh Plant(BinaryReader br,int index,int n,int t)
     {
         var pos = new Vector3[n];
@@ -66,10 +125,7 @@ public sealed class Meadow : MonoBehaviour
             if(a>=n)throw new InvalidDataException("Grass vertex index");
             tris[j]=a;
         }
-        var m=new Mesh {name="林下 · "+index.ToString("D2")};
-        m.vertices=pos;m.colors32=main;m.SetUVs(0,dried);m.triangles=tris;
-        var box=m.bounds;box.Expand(.21f);m.bounds=box;m.UploadMeshData(true);
-        return m;
+        return Blades("林下 · "+index.ToString("D2"),pos,main,dried,tris);
     }
     // Only extend the eight lawn faces if the exported root positions and
     // normals match the mirror pool profile. No walkable surface is changed.
@@ -134,11 +190,8 @@ public sealed class Meadow : MonoBehaviour
                 indices[i+j]=i+j;
             }
         }
-        var m=new Mesh{name="镜池 · 坡面细草 "+shape};
-        m.vertices=pos;m.colors32=color;m.SetUVs(0,autumn);m.triangles=indices;
-        var bounds=m.bounds;bounds.Expand(.12f);m.bounds=bounds;
-        m.UploadMeshData(true);
-        return new Form{model=m,triangles=nt};
+        var m=Blades("镜池 · 坡面细草 "+shape,pos,color,autumn,indices);
+        return new Form{model=m,triangles=(int)m.GetIndexCount(0)/3};
     }
     void PlantBank()
     {
@@ -177,7 +230,8 @@ public sealed class Meadow : MonoBehaviour
             for(int i=0;i<count;i++){
                 int n=br.ReadInt32(),t=br.ReadInt32(),copies=br.ReadInt32();
                 if(n<=0||n>=65536||t<1||t>250000||copies<0||copies>total-Total)throw new InvalidDataException("Grass dimensions");
-                forms[i]=new Form{model=Plant(br,i,n,t),triangles=t};
+                var plant=Plant(br,i,n,t);
+                forms[i]=new Form{model=plant,triangles=(int)plant.GetIndexCount(0)/3};
                 for(int j=0;j<copies;j++){
                     Matrix4x4 m=Matrix4x4.identity;
                     for(int r=0;r<3;r++)for(int c=0;c<4;c++)m[r,c]=br.ReadSingle();

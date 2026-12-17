@@ -142,35 +142,59 @@ public sealed class Walk : MonoBehaviour {
         zoom=eye.fieldOfView=60;fall=-1;move=Vector3.zero;stepCycle=bob=0;level=transform.position.y;
         Look();guide.Arrive();
     }
+    float groundRange, lastRange;
+    readonly float[] aerialCuts=new float[32];
+    // At flight altitude a fixed spherical cut can exclude the entire ground,
+    // including the paths and roofs directly under the eye. Retain the ground
+    // settings for walking and all interiors. Extend structural layers together.
+    public void SetSightline(float height){
+        float rise=Mathf.Clamp(height-36f,0f,1250f);
+        float blend=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(36f,118f,height));
+        float climb=Mathf.Lerp(Mathf.Max(0f,height-.30f*groundRange),rise*1.85f,blend);
+        float reach=groundRange+1.18f*climb;
+        if(Mathf.Abs(reach-lastRange)<.25f && !(reach==groundRange && reach!=lastRange))return;
+        float mid=Quality==0?82:Quality==1?145:233;
+        // Keep the centre of the aerial frame inside the shadow cascades.
+        float baseDistance=Quality==0?24f:Quality==1?55f:107f;
+        QualitySettings.shadowDistance=Mathf.Min(1170f,baseDistance+2.2f*rise);
+        QualitySettings.shadowCascade4Split=Vector3.Lerp(new Vector3(.091f,.236f,.504f),new Vector3(.29f,.515f,.751f),blend);
+        QualitySettings.shadowCascade2Split=Mathf.Lerp(.268f,.515f,blend);
+        eye.farClipPlane=reach;
+        aerialCuts[8]=aerialCuts[12]=aerialCuts[13]=reach;
+        aerialCuts[9]=Mathf.Min(reach,mid+1.12f*climb);
+        aerialCuts[11]=Mathf.Min(reach,(Quality==0?68:Quality==1?105:150)+1.13f*climb);
+        eye.layerCullDistances=aerialCuts;
+        Shader.SetGlobalFloat("_LMRange",reach);
+        lastRange=reach;
+    }
+    void LateUpdate(){
+        if(eye && groundRange>0f)SetSightline(eye.transform.position.y);
+    }
     public void SetQuality(int tier){
         Quality=Mathf.Clamp(tier,0,2);
         if(!Automated)PlayerPrefs.SetInt("quality",Quality);
-        float far=new[]{136f,226f,352f}[Quality];
-        eye.farClipPlane=far;
-        var cut=new float[32];
-        cut[8]=far;cut[9]=new[]{82,145,233}[Quality];cut[10]=new[]{16,33,53}[Quality];
-        cut[11]=new[]{68,105,150}[Quality];cut[12]=far;cut[13]=far;
+        groundRange=new[]{136f,226f,352f}[Quality];lastRange=0;
+        var cut=aerialCuts;
+        cut[10]=new[]{16,33,53}[Quality];
         cut[14]=new[]{30,51,78}[Quality];cut[15]=new[]{11,17,23}[Quality];
         cut[16]=new[]{42,76,118}[Quality];cut[17]=new[]{15,26,34}[Quality];
         cut[18]=new[]{18,32,53}[Quality];
         cut[19]=new[]{23,38,58}[Quality];
         cut[20]=new[]{6,11,15}[Quality];
         cut[21]=new[]{23,31,47}[Quality];
-        eye.layerCullDistances=cut;eye.layerCullSpherical=true;
+        eye.layerCullSpherical=true;
+        SetSightline(eye.transform.position.y);
         QualitySettings.pixelLightCount=1;
         QualitySettings.anisotropicFiltering=AnisotropicFiltering.Enable;
         QualitySettings.shadows=Quality==0?ShadowQuality.HardOnly:ShadowQuality.All;
         QualitySettings.shadowCascades=Quality==0?0:(Quality==2?4:2);
-        QualitySettings.shadowCascade4Split=new Vector3(.091f,.236f,.504f);
-        QualitySettings.shadowCascade2Split=.268f;
-        QualitySettings.shadowDistance=new[]{24f,55f,107f}[Quality];
         QualitySettings.shadowProjection=ShadowProjection.StableFit;
-        eye.allowMSAA=Quality>0;QualitySettings.antiAliasing=new[]{0,2,4}[Quality];
+        eye.allowMSAA=Quality>0;QualitySettings.antiAliasing=new[]{0,2,8}[Quality];
         key.shadows=Quality==0?LightShadows.Hard:LightShadows.Soft;
         key.shadowCustomResolution=new[]{1024,2048,4096}[Quality];
         key.shadowBias=Quality==2?.09f:.076f;key.shadowNormalBias=.17f;
         eye.allowHDR=Quality>0;eye.depthTextureMode=Quality>0?DepthTextureMode.Depth:DepthTextureMode.None;
-        Shader.SetGlobalFloat("_LMRange",far);Shader.SetGlobalFloat("_LMQuality",Quality);
+        Shader.SetGlobalFloat("_LMQuality",Quality);
         if(!Application.isEditor&&!Automated)ApplySize(Screen.fullScreen);
     }
     void ApplySize(bool full){

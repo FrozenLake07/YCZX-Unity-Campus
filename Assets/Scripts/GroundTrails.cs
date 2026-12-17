@@ -37,6 +37,17 @@ public static class GroundTrails
         "南门花坛 · 第3处过道",
         "南门花坛 · 第4处过道",
         "西校门 · 沿草坪外侧人行铺装向北",
+        "西庭院 · 红石外梯至二层弧廊",
+        "西庭院 · 中台下穿东线",
+        "西庭院 · 中台下穿西线",
+        "西庭院 · 红石梯南绕行",
+        "西庭院 · 红石梯北绕行",
+        "教学内院 · 贴平中梯的南线",
+        "教学内院 · 贴平中梯的北线",
+        "球场北路 · 台阶来向西侧树池间",
+        "球场北路 · 石球间至台阶",
+        "主场二层 · 东侧前排跨座区",
+        "主场二层 · 南端门内通行",
     };
 
     public static readonly Vector3[][] Paths = {
@@ -561,6 +572,66 @@ public static class GroundTrails
             new Vector3(-143.12f, -0.478f, -148f),
             new Vector3(-143.12f, -0.45f, -143f),
             new Vector3(-143.12f, -0.45f, -130f),
+        },
+        new Vector3[] {
+            new Vector3(-46.16f, 0.0005f, 26.5f),
+            new Vector3(-46.97f, 0.0005f, 26.5f),
+            new Vector3(-52.262f, 2.85f, 26.5f),
+            new Vector3(-52.85f, 2.85f, 26.5f),
+            new Vector3(-61.8f, 2.85f, 26.5f),
+            new Vector3(-63.12f, 2.85f, 27.22f),
+            new Vector3(-64.8f, 2.85f, 27.22f),
+            new Vector3(-64.8f, 2.85f, 26.26f),
+            new Vector3(-64.8f, 5.7f, 21.2f),
+            new Vector3(-64.8f, 5.7f, 20.3f),
+        },
+        new Vector3[] {
+            new Vector3(-55.12f, 0.0005f, 15.6f),
+            new Vector3(-55.12f, 0.0005f, 26.5f),
+            new Vector3(-55.12f, 0.0005f, 32.4f),
+        },
+        new Vector3[] {
+            new Vector3(-59.82f, 0.0005f, 15.6f),
+            new Vector3(-59.82f, 0.0005f, 26.5f),
+            new Vector3(-59.82f, 0.0005f, 34.8f),
+        },
+        new Vector3[] {
+            new Vector3(-55.12f, 0.0005f, 26.5f),
+            new Vector3(-55.12f, 0.0005f, 22.18f),
+            new Vector3(-45.5f, 0.0005f, 22.18f),
+            new Vector3(-45.5f, 0.0005f, 26.5f),
+        },
+        new Vector3[] {
+            new Vector3(-55.12f, 0.0005f, 26.5f),
+            new Vector3(-55.12f, 0.0005f, 31.32f),
+            new Vector3(-45.5f, 0.0005f, 31.32f),
+            new Vector3(-45.5f, 0.0005f, 26.5f),
+        },
+        new Vector3[] {
+            new Vector3(-22.24f, .0005f, 12.68f),
+            new Vector3(-17.29f, .0005f, 12.68f),
+        },
+        new Vector3[] {
+            new Vector3(-22.24f, .0005f, 13.73f),
+            new Vector3(-17.29f, .0005f, 13.73f),
+        },
+        new Vector3[] {
+            new Vector3(160.10f, -.409f, -46.1f),
+            new Vector3(160.10f, -.333f, -45.30f),
+            new Vector3(160.10f, -.445f, -39.08f),
+        },
+        new Vector3[] {
+            new Vector3(165.31f, -.409f, -46.1f),
+            new Vector3(165.31f, -.333f, -45.30f),
+            new Vector3(165.31f, -.445f, -39.08f),
+        },
+        new Vector3[] {
+            new Vector3(114.62f, 4.174f, -178.2f),
+            new Vector3(114.62f, 4.174f, -201.8f),
+        },
+        new Vector3[] {
+            new Vector3(111.54f, 4.174f, -209.66f),
+            new Vector3(111.54f, 4.174f, -204.09f),
         },
     };
 }

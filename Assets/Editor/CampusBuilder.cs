@@ -58,7 +58,7 @@ public static class CampusBuilder {
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
         PlayerSettings.productName="LuMing";
         PlayerSettings.companyName="Luming Studio";
-        PlayerSettings.bundleVersion="17.2";
+        PlayerSettings.bundleVersion="17.3";
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.defaultScreenWidth=1600;PlayerSettings.defaultScreenHeight=900;
         PlayerSettings.defaultIsNativeResolution=false;PlayerSettings.fullScreenMode=FullScreenMode.Windowed;PlayerSettings.resizableWindow=true;
@@ -92,6 +92,28 @@ public static class CampusBuilder {
             setting.maxTextureSize=2048;t.SetPlatformTextureSettings(setting);
             if(AssetDatabase.WriteImportSettingsIfDirty(path))AssetDatabase.ImportAsset(path);
             opaque.SetTexture(pair.Item1,Load<Texture2D>("Relief/"+pair.Item2+".jpg"));
+        }
+        // Teaching courtyard. The colour map alone is sRGB. The normal maps
+        // are unflipped OpenGL XY data; the shader reads the two channels raw.
+        foreach(var family in new[]{"Weave","Knot"})
+        foreach(var channel in new[]{("","diff"),("Normal","nor_gl"),("Rough","rough")}){
+            string file="Relief/LM17_"+family+"_"+channel.Item2+".png";
+            string path=art+file;
+            var t=(TextureImporter)AssetImporter.GetAtPath(path);
+            t.textureType=TextureImporterType.Default;
+            t.sRGBTexture=channel.Item2=="diff";
+            t.mipmapEnabled=true;t.wrapMode=TextureWrapMode.Repeat;
+            t.filterMode=FilterMode.Trilinear;t.anisoLevel=12;
+            t.npotScale=TextureImporterNPOTScale.None;
+            t.maxTextureSize=family=="Weave"?4096:1024;
+            t.textureCompression=TextureImporterCompression.CompressedHQ;
+            var setting=t.GetPlatformTextureSettings("Standalone");
+            setting.overridden=true;setting.maxTextureSize=t.maxTextureSize;
+            setting.format=t.sRGBTexture?TextureImporterFormat.BC7:
+                channel.Item2=="rough"?TextureImporterFormat.BC4:TextureImporterFormat.BC5;
+            t.SetPlatformTextureSettings(setting);
+            if(AssetDatabase.WriteImportSettingsIfDirty(path))AssetDatabase.ImportAsset(path);
+            opaque.SetTexture("_LM"+family+channel.Item1,Load<Texture2D>(file));
         }
         opaque.SetTexture("_Chips",Aggregate.Make());
         var blades=Make("Meadow");blades.enableInstancing=true;
@@ -160,7 +182,9 @@ public static class CampusBuilder {
                 g.AddComponent<MeshFilter>().sharedMesh=m;
                 var r=g.AddComponent<MeshRenderer>();
                 r.sharedMaterial=k==3?glass:k==4?lake:k==5||k==6?leaves:opaque;
-                r.shadowCastingMode=(k==3||k==4||k==8||k==22||k==24||k==6)?ShadowCastingMode.Off:ShadowCastingMode.On;
+                // Opaque water participates in camera depth so submerged
+                // parts of the boat don't shadow the air above the surface.
+                r.shadowCastingMode=(k==3||k==8||k==22||k==24||k==6)?ShadowCastingMode.Off:ShadowCastingMode.On;
                 r.receiveShadows=k!=3&&k!=4;r.lightProbeUsage=LightProbeUsage.Off;r.reflectionProbeUsage=ReflectionProbeUsage.Off;
                 r.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
             }
@@ -169,6 +193,7 @@ public static class CampusBuilder {
         if(panels.Count!=174)throw new InvalidDataException("Expected 87 blackboard pairs");
         if(nodes<1800||phys<20)throw new InvalidDataException("Missing geometry");
         SportsBoundary.Install(parents[7]);Swan.Populate(birds,opaque);
+        DistantGround.Install(root,opaque);
         var sun=new GameObject("朝晖与落日").AddComponent<Light>();
         sun.type=LightType.Directional;sun.shadows=LightShadows.Soft;sun.intensity=1.326f;sun.transform.rotation=Quaternion.Euler(36,57,0);sun.lightmapBakeType=LightmapBakeType.Realtime;
         RenderSettings.sun=sun;

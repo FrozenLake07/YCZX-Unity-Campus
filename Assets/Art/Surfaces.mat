@@ -67,6 +67,30 @@ Material:
         m_Texture: {fileID: 2800000, guid: c109ef4c324dd124b90325014ed6c4cf, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _LMKnot:
+        m_Texture: {fileID: 2800000, guid: d2d741e72805582b88fe69d5cd85156f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LMKnotNormal:
+        m_Texture: {fileID: 2800000, guid: b62761e6c60956b780e7e606c271e7e4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LMKnotRough:
+        m_Texture: {fileID: 2800000, guid: a19a5c72edb950d79041e03e0b082051, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LMWeave:
+        m_Texture: {fileID: 2800000, guid: 38591b3ef0c15b64b470986621a7876d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LMWeaveNormal:
+        m_Texture: {fileID: 2800000, guid: 28b6f5db8bb659cea0712a38cc506ad4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LMWeaveRough:
+        m_Texture: {fileID: 2800000, guid: 97738c71fdc657b7a257998a603fad25, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _Lakeside:
         m_Texture: {fileID: 2800000, guid: 3b52e01b239792249af14b95db0b3713, type: 3}
         m_Scale: {x: 1, y: 1}

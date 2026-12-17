@@ -1,6 +1,6 @@
 # 盐中 · 鹿鸣路 | 授权范围
 
-以下授权适用于 FrozenLake07 在本项目中有权授权的内容，包括 [v17.2](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/tag/v17.2) 对应的工程和发布文件。不同内容按下表分别适用，即使它们打包在同一个文件中。
+以下授权适用于 FrozenLake07 在本项目中有权授权的内容，包括 [v17.3](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/tag/v17.3) 对应的工程和发布文件。不同内容按下表分别适用，即使它们打包在同一个文件中。
 
 | 内容 | 适用条款 |
 | --- | --- |
@@ -12,5 +12,5 @@
 ## 素材识别
 
 - 校徽源自[江苏省盐城中学官网](https://www.yczxsouth.cn/xsyg)，工程中的文件为 `Assets/Art/LM12_Badge.png`。
-- 当前 Unity 工程和 Blender 模型均已移除个人照片。v17.2 的 Windows 可玩版仍保留这些照片，相关权利由各权利人保留。
+- 当前 Unity 工程和 Blender 模型均已移除个人照片。v17.3 的 Windows 可玩版仍保留这些照片，相关权利由各权利人保留。
 - 校园模型由 AI 辅助生成。CC0 仅在法律允许的范围内适用于声明人拥有的权利，不影响他人的商标权、肖像权、隐私权等权利。详见 [CC0 中文摘要](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans)。

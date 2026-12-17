@@ -9,14 +9,17 @@ SubShader {
   #pragma fragment frag
   #include "Luming.cginc"
   SamplerState lm_linear_clamp_sampler;
+  #define LM_LAKE_WALL
   #include "Facade15.cginc"
 
   float3 _Solar;
-  struct v2f { float4 pos:SV_POSITION; float3 ws:TEXCOORD0; half3 tint:COLOR; };
+  float _LMTest17;
+  struct v2f { float4 pos:SV_POSITION; float3 ws:TEXCOORD0; float3 relative:TEXCOORD1; half3 tint:COLOR; };
   v2f vert(float4 vertex:POSITION,half4 col:COLOR) {
     v2f o;
     o.pos=UnityObjectToClipPos(vertex);
     o.ws=mul(unity_ObjectToWorld,vertex).xyz;
+    o.relative=o.ws-_WorldSpaceCameraPos;
     o.tint=GammaToLinearSpace(col.rgb);
     return o;
   }
@@ -26,14 +29,17 @@ SubShader {
     return smoothstep(-1.6,2.3,h-w.y);
   }
   half4 frag(v2f i):SV_Target {
-    float3 p=i.ws, delta=_WorldSpaceCameraPos-p;
+    float3 p=i.ws, delta=-i.relative;
     float dist=max(.01,length(delta));
     float3 v=delta/dist;
-    float3 dx=ddx(p),dy=ddy(p);
+    // Differentiating camera-relative coordinates retains submillimetre
+    // precision on frames even hundreds of metres from the campus origin.
+    float3 dx=ddx(i.relative),dy=ddy(i.relative);
     float3 n=normalize(cross(dy,dx));
     n=dot(n,v)<0 ? -n : n;
+    float3 baseNormal=n;
     float facing=saturate(dot(n,v));
-    float f=pow(1-facing,3.32);
+    float f=pow(1.-facing,5.);
     float wet=0, streak=0;
     float3 tangent=float3(-n.z,0,n.x);
     float side=dot(p,tangent);
@@ -57,22 +63,46 @@ SubShader {
         }
     }
 
+    if(_LMTest17==9.)n=baseNormal;
+    if(_LMTest17==11.)return half4(.18,.18,.18,.085+.915*f);
+    if(_LMTest17==12. || _LMTest17==13.)discard;
     float3 r=reflect(-v,n);
     half outer,clearSky;
-    half3 env=lmReflection(p,n,r,dist,outer,clearSky);
+    half3 env;
+    bool lakeWall=lmLakePane(p,baseNormal);
+    UNITY_BRANCH if(lakeWall)
+        env=lmLakeReflection(p,r,dist,outer,clearSky);
+    else
+        env=lmReflection(p,n,r,dist,outer,clearSky);
 
-    // Absorption and reflection are separate. Alpha attenuates the opaque
-    // room. The source colour is pre-divided because Blend uses SrcAlpha.
+    // Two glass/air interfaces (IOR 1.5) and the existing local reflections.
+    // For SrcAlpha blending the room coefficient is exactly transmission.
     half view=1.-facing;
     half nearFace=1.-smoothstep(.6,2.8,dist);
-    half front=outer*(1.-nearFace*.69);
-    half reflection=lerp(.053,.147,front);
-    reflection=lerp(reflection,.697,f);
-    half absorption=lerp(.061,.273,front)*(1.-.74*f);
-    half coating=1.-exp2(-.87*view);
-    absorption+=.027*coating+.012*wet;
-    half alpha=min(.96,reflection+absorption+.16*streak);
+    float rowDepth=p.z-(p.z>21.?42.:0.);
+    // Actual classroom pane pairs are at 2.540/2.552 and 5.956/5.968 m
+    // from each block axis. Do not tint the interior view, doors or furniture.
+    half pane=abs(p.x)<53. && abs(n.z)>.98 && rowDepth*n.z>0. &&
+        min(abs(abs(rowDepth)-2.546),abs(abs(rowDepth)-5.962))<.024 ? 1. : 0.;
+    half front=max(outer,pane)*(1.-nearFace*.69);
+    half light=smoothstep(.014,.28,_Solar.y)*(1.-_LMNight)*(1.-.64*_LMLit);
+    half facade=pane*light*smoothstep(1.2,8.,dist);
+    half reflection=lerp(.069,.134,front);
+    // Only the inclined west face above the mezzanine has the cool reflective
+    // film visible in P27 and P48. The view from the gallery stays clear.
+    half film=lakeWall?front:0.;
+    reflection=lerp(reflection,.344+.112*light,film);
+    reflection=lerp(reflection,.94,f);
+    // Preserve the dimmer, cooler room seen across the gallery in ce0131.
+    // The exterior-to-interior brightness ratio is an exposure approximation,
+    // separate from the optical thickness and removed as the lights come on.
+    half extinction=lerp(.103,.556,front)*(1.+.31*view)+.024*wet;
+    extinction+=film*(.59+2.21*light);
+    half transmission=(1.-reflection)*exp2(-extinction-2.16*facade);
+    half alpha=min(.993,1.-transmission+.12*streak);
     half3 tint=lerp(half3(.91,.977,.966),sqrt(i.tint),.126);
+    tint*=lerp(half3(1.,1.,1.),half3(.75,.986,1.116),facade);
+    tint*=lerp(half3(1.,1.,1.),half3(.512,.857,1.066),film);
     half3 reflected=env*tint*reflection;
     // The edge of a panel retains a faint green hue without lighting the
     // room from inside or tinting the distant glazing cyan in direct sun.
@@ -82,6 +112,10 @@ SubShader {
     float glint=(pow(sun,760)*1.42+.068*pow(sun,81))*
                 _LMOrb*(1.-.95*_LMCloud)*clearSky*lerp(.24,1.,front);
     reflected+=glint*lerp(half3(1,.89,.716),half3(.028,.042,.068),_LMNight);
+    // Explicit inspection only. Output unit weights before film and aerial perspective.
+    if(_LMTest17==7.)return half4(reflection,1.-alpha,max(0.,alpha-reflection),1.);
+    if(_LMTest17==5.)return half4(.5+.5*n,1.);
+    if(_LMTest17>=3. && _LMTest17<=8.)discard;
     return half4(aerial((reflected+scatter)/alpha,p),alpha);
   }
   ENDCG

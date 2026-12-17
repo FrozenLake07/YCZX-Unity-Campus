@@ -2,7 +2,7 @@ using UnityEngine;
 // EdgeBake and DeskBake store geometry-dependent masks in linear space.
 // Height and depth are tested in world metres in the surface shader.
 public sealed class SurfaceMaps : MonoBehaviour {
-    Texture2D lookup,desks;
+    Texture2D lookup,desks,court;
     void Awake(){
         var data=Resources.Load<TextAsset>("LMEdges");
         if(data==null||data.GetData<byte>().Length!=2048*3840*4)throw new System.IO.InvalidDataException("LMEdges");
@@ -14,11 +14,18 @@ public sealed class SurfaceMaps : MonoBehaviour {
         desks=new Texture2D(3456,3840,TextureFormat.RG16,false,true){name="LMDesks",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
         desks.SetPixelData(room.GetData<byte>(),0);desks.Apply(false,true);
         Resources.UnloadAsset(room); Shader.SetGlobalTexture("_LMDesks",desks);
+        // CourtBake stores six octahedral depth maps in one 3 x 2 atlas.
+        var lights=Resources.Load<TextAsset>("LMCourt");
+        if(lights==null||lights.GetData<byte>().Length!=3072*2048*2)throw new System.IO.InvalidDataException("LMCourt");
+        court=new Texture2D(3072,2048,TextureFormat.R16,false,true){name="LMCourt",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Point};
+        court.SetPixelData(lights.GetData<byte>(),0);court.Apply(false,true);
+        Resources.UnloadAsset(lights); Shader.SetGlobalTexture("_LMCourt",court);
         Shader.SetGlobalFloat("_LMEdgesReady",1);
     }
     void OnDestroy(){
         Shader.SetGlobalFloat("_LMEdgesReady",0);
         if(lookup)Destroy(lookup);
         if(desks)Destroy(desks);
+        if(court)Destroy(court);
     }
 }

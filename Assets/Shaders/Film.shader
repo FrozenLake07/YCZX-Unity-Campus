@@ -75,6 +75,27 @@ SubShader {
    half3 mean=(l+r+a+b)*.25;
    half ed=length(abs(a-b)+abs(l-r));
    half3 crisp=clamp(col-mean,-.041,.041);
+   // Suppress isolated one-pixel peaks on balusters, slats and glazing.
+   // Only smooth across a line when its two neighbours agree. A step
+   // edge with one dark and one light neighbour retains its contrast.
+   if(_LMQuality>1.5){
+     const float3 lumWeights=float3(.2126,.7152,.0722);
+     float y=sqrt(max(.0001,dot(col,lumWeights)));
+     float4 nearL=sqrt(max(.0001,float4(dot(l,lumWeights),dot(r,lumWeights),dot(a,lumWeights),dot(b,lumWeights))));
+     float4 dl=nearL-y;
+     float2 strength=min(abs(dl.xz),abs(dl.yw));
+     float2 ridge=smoothstep(.037,.137,strength)*step(.00005,dl.xz*dl.yw);
+     float2 contrast=saturate(1.-abs(dl.xz-dl.yw)/(strength+.115));
+     float2 weight=ridge*(.17+.092*contrast);
+     weight*=min(1.,.33/max(.001,weight.x+weight.y));
+     // Work on the exposure scale, keeping thin dark lines in bright stairwells.
+     half3 root=sqrt(max(.0,col));
+     half3 dx=.5*(sqrt(max(.0,l))+sqrt(max(.0,r)));
+     half3 dy=.5*(sqrt(max(.0,a))+sqrt(max(.0,b)));
+     half3 smoothEdge=root+weight.x*(dx-root)+weight.y*(dy-root);
+     half amount=saturate((weight.x+weight.y)*5.8);
+     col=lerp(lerp(col+crisp*.074,mean,smoothstep(.13,.74,ed)*.235),smoothEdge*smoothEdge,amount);
+   }else
    col=lerp(col+crisp*.074,mean,smoothstep(.13,.74,ed)*.235);
    if(_LMQuality>.5){
      float2 duv=uv;

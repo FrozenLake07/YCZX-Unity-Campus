@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 // Mesh assets share one compact source. File axes and front faces are already converted.
-[ScriptedImporter(5,"lum")]
+[ScriptedImporter(6,"lum")]
 public class CampusImporter : ScriptedImporter {
     public override void OnImportAsset(AssetImportContext ctx) {
         using (var f = new BinaryReader(File.OpenRead(ctx.assetPath))) {
@@ -27,7 +27,16 @@ public class CampusImporter : ScriptedImporter {
                 else m.SetVertexBufferParams(nv,pos,color);
                 var fl=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
                 m.SetVertexBufferData(f.ReadBytes(nv*12),0,0,nv*12,0,fl);
-                if(!physics)m.SetVertexBufferData(f.ReadBytes(nv*4),0,0,nv*4,1,fl);
+                bool curved = false;
+                if(!physics){
+                    var rgba=f.ReadBytes(nv*4);
+                    m.SetVertexBufferData(rgba,0,0,nv*4,1,fl);
+                    // Lake blades, petals and stems have shared vertices. Keep
+                    // their smooth surface normals across the individual faces.
+                    if(layer==1) for(int j=3;j<rgba.Length;j+=4) {
+                        if(rgba[j]==185){curved=true;break;}
+                    }
+                }
                 if(foliage)m.SetVertexBufferData(f.ReadBytes(nv*components*4),0,0,nv*components*4,2,fl);
                 byte[] raw=f.ReadBytes(nf*12);
                 if(nv<65535){
@@ -38,6 +47,7 @@ public class CampusImporter : ScriptedImporter {
                     m.SetIndexBufferParams(nf*3,IndexFormat.UInt32);m.SetIndexBufferData(raw,0,0,raw.Length,fl);
                 }
                 m.subMeshCount=1;m.SetSubMesh(0,new SubMeshDescriptor(0,nf*3){vertexCount=nv});
+                if(curved)m.RecalculateNormals();
                 m.RecalculateBounds();
                 ctx.AddObjectToAsset(name,m);
                 if(copies>0){

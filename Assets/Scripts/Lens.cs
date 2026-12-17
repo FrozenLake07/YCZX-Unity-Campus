@@ -3,6 +3,7 @@ using UnityEngine;
 public class Lens:MonoBehaviour {
     public Walk walker;
     public Material film;
+    public bool ChannelPreview { get; set; }
     Camera eye;
     readonly WaterReflection water=new WaterReflection();
     void Awake(){eye=GetComponent<Camera>();}
@@ -17,6 +18,7 @@ public class Lens:MonoBehaviour {
         film.SetVector("_Radius",new Vector4(0,size,0,0));Graphics.Blit(buffer,input,film,2);
     }
     void OnRenderImage(RenderTexture source,RenderTexture dest){
+        if(ChannelPreview){Graphics.Blit(source,dest);return;}
         if(walker.Quality<1){Graphics.Blit(source,dest,film,0);return;}
         int w=source.width,h=source.height;
         var ao=Scratch(w/2,h/2,RenderTextureFormat.RGHalf,FilterMode.Point);

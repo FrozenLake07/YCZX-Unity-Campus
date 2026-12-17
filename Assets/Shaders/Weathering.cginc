@@ -6,27 +6,33 @@ float speckle(float2 cell){
     p+=dot(p,p.yzx+19.19);
     return frac((p.x+p.y)*p.z);
 }
+// The shared footprint integral is defined in Facings.cginc.
+float2 lmJoint(float2 uv,float2 pitch,float2 halfWidth,out float2 bevel);
 void concreteDetail(float2 uv,inout half3 albedo,inout half2 slope,inout half rough){
-    float2 divided=uv/float2(2.81,3.34);
-    float tonality=speckle(floor(divided));
-    float2 t=frac(divided+.5)-.5;
-    float2 edge=t*float2(2.81,3.34);
-    float2 derivative=fwidth(uv);
-    float feather=max(.002,dot(derivative,float2(.4,.4)));
-    float seam=min(abs(edge.x),abs(edge.y));
-    float cut=1.-smoothstep(.0013,.004+feather,seam);
-    float weather=1.-smoothstep(.001,.054+feather,seam);
-    half3 sand=LM_WRAP(_Cement,uv*.14897).rgb;
+    float2 pitch=float2(2.81,3.34);
+    float2 tile=uv/pitch;
+    float tone=speckle(floor(tile))-.5;
+    float2 bevel;
+    float2 lineCoverage=lmJoint(uv,pitch,float2(.0025,.0025),bevel);
+    half joint=lineCoverage.x+lineCoverage.y-lineCoverage.x*lineCoverage.y;
+    half3 sand=LM_WRAP(_Cement,uv/6.713).rgb;
     half grit=LM_WRAP(_Chips,uv*.793).r-.508;
-    half roughness=LM_WRAP(_MortarRough,uv*.338).r;
-    half masonry=LM_WRAP(_Plaster,uv*.35).g;
-    float fade=1.-smoothstep(.02,.144,feather);
+    half binder=LM_WRAP(_MortarRough,uv*.5).r-.768;
+    half masonry=LM_WRAP(_Plaster,uv*.5).g-.368;
     albedo=lerp(albedo,sand*1.45,.55);
-    albedo*=.876+tonality*.064+.149*masonry+.513*grit;
-    albedo*=1.-(.349*cut+.069*weather)*fade;
-    slope=(LM_WRAP(_PlasterNormal,uv*.349).rg-.5)*.724
-           -sign(edge)*(1.-smoothstep(.002,.008+feather,abs(edge)))*fade*.129;
-    rough=clamp(.3+.622*roughness,.46,.87);
+    albedo*=.961+tone*.064+.27*masonry+.623*grit;
+    albedo*=1.-.411*joint;
+    // Omit the scan's formwork joints (texture rows 221/750/1253/1735,
+    // image origin at the top) but retain its measured fine surface.
+    float2 grainUV=uv*.5;
+    float2 maskUV=frac(grainUV);
+    float stripY=abs(frac((maskUV.y-.139)*4.+.5)-.5)*.25;
+    float stripX=min(abs(maskUV.x-.264),abs(maskUV.x-.725));
+    half core=smoothstep(.019,.036,min(stripX,stripY));
+    half2 cast=LM_WRAP(_MortarNormal,grainUV).rg-.5;
+    half2 pores=LM_WRAP(_PlasterNormal,grainUV).rg-.5;
+    slope=lerp(pores,cast,.79*core)*.94+bevel*.149;
+    rough=clamp(.776+.86*binder+.33*grit+.095*joint,.62,.92);
 }
 float2 dropWave(float2 u,float time){
     float2 tile=floor(u);

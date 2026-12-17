@@ -9,6 +9,7 @@ SubShader {
   #pragma vertex vert
   #pragma fragment frag
   #include "Luming.cginc"
+  #include "LakeContact.cginc"
 
   sampler2D _LakeMirror, _WaterSlope, _WaterBank;
   float4x4 _WaterCapture;
@@ -71,6 +72,9 @@ SubShader {
     float2 uv=p*(.091+.041*pond);
     float2 crossUV=float2(.8*p.x+.6*p.y,-.6*p.x+.8*p.y)*.159;
     float rate=t*(1-.42*pond)*(.94+.17*_LMCloud+.19*rain);
+    float2 tide=tex2D(_WaterSlope,uv*.136+frac(float2(-.003,.005)*rate)).xy*2.-1.;
+    uv+=.013*tide;
+    crossUV+=.009*float2(tide.y,-tide.x);
     half4 a0=tex2D(_WaterSlope,uv+frac(float2(.017,-.011)*rate))*2-1;
     half4 a1=tex2D(_WaterSlope,crossUV+frac(float2(-.018,-.022)*rate))*2-1;
     float2 slope=a0.xy*.043+
@@ -83,8 +87,8 @@ SubShader {
         a1.zw=0;
     }
     UNITY_BRANCH if(_LMQuality>1.5 && dist<23) {
-        half2 fine=tex2Dlod(_WaterSlope,float4((uv+crossUV)*2.4+
-            frac(float2(.02,.034)*rate),0,0)).xy*2-1;
+        float2 detailUV=(uv+crossUV)*2.4+frac(float2(.02,.034)*rate);
+        half2 fine=tex2Dgrad(_WaterSlope,detailUV,ddx(detailUV),ddy(detailUV)).zw*2.-1.;
         float detail=(1-smoothstep(13,23,dist))*(1-smoothstep(.029,.11,filterWidth));
         slope+=fine*(.014*detail);
         micro=fine.y*detail;
@@ -92,8 +96,7 @@ SubShader {
     // Patches of wind move more slowly than individual capillary waves.
     float gust=1;
     UNITY_BRANCH if(_LMQuality>.5) {
-        float2 swell=tex2Dlod(_WaterSlope,float4(uv*.112+
-            frac(float2(.006,-.004)*rate),0,1)).zw*2-1;
+        float2 swell=tide;
         gust=1+(.39*swell.x+.18*swell.y)*(1-.62*pond);
         slope+=swell*.003;
     }
@@ -105,6 +108,8 @@ SubShader {
         slope+=rings.xy*.143*amount;
         rainline=rings.z*amount;
     }
+    float feathers=0., stroke=0.;
+    UNITY_BRANCH if(lake>.5) feathers=lmWaterfowl(p,filterWidth,slope,stroke);
     float3 n=normalize(float3(slope.x,1,slope.y));
     float3 reflected=reflect(-view,n);
     float3 ideal=float3(-view.x,view.y,-view.z);
@@ -136,6 +141,31 @@ SubShader {
     half3 deep=lerp(half3(.026,.067,.052),half3(.042,.077,.063),_Dusk);
     half3 shallow=lerp(half3(.091,.154,.116),half3(.073,.114,.095),_Dusk);
     half3 bed=lerp(deep,shallow,shore*(.82+.12*a0.z));
+    // In bright cloudy summer weather the lake scatters a lot of diffuse
+    // light. The separate lined basins and the clear winter lake stay dark.
+    half hullOcclusion=0.;
+    if(lake>.5){
+        hullOcclusion=lmWaterline(p,slope);
+        half summer=saturate(1.-abs(_LMSeason-1.));
+        half overcast=smoothstep(.08,.58,_LMCloud);
+        half daylight=(1.-_LMNight)*(1.-.78*_Dusk);
+        half haze=daylight*overcast*(.074+.926*summer)*(1.-.36*rain-.31*_LMMist);
+        half curl=clamp(.46*a0.z+.61*a1.w+.44*micro+.3*a1.x,-.88,.88);
+        // In grey weather, soft reflections from the sky still catch on
+        // the steepest facets. Sample an anisotropic footprint so small
+        // glints merge smoothly at the opposite shore.
+        float2 caps=float2(.62*p.x-.37*p.y,.29*p.x+.37*p.y)+tide*.043;
+        half2 facets=tex2D(_WaterSlope,caps+frac(rate*float2(.071,-.064))).zw*2.-1.;
+        half broken=smoothstep(.07,.56,abs(facets.x+.67*facets.y+.33*a1.w));
+        half exposed=saturate(.63+1.32*tide.x+.44*a0.y);
+        half3 silt=lerp(half3(.437,.451,.316),half3(.374,.424,.292),shore);
+        silt*=1.+.41*curl+.042*(gust-1.)+.81*exposed*(broken-.195)*(1.-smoothstep(.046,.23,filterWidth));
+        bed=lerp(bed,silt,haze);
+        // Retain the mirror at grazing angles. Rough water and a diffuse
+        // sky greatly reduce the coherent part of reflected light.
+        half skim=smoothstep(.021,.105,view.y);
+        fresnel*=1.-.819*haze*skim*(1.-.88*max(hullOcclusion,feathers));
+    }
     if(pond>.5){
         // Refraction of the submerged stone bed and the wall's soft penumbra.
         float2 floorPos=p-.23*view.xz+(slope+.005*a1.zw)*.56;
@@ -155,12 +185,31 @@ SubShader {
     bed*=lerp(half3(1,1,1),half3(.12,.197,.31),_LMNight);
     bed*=1-.16*_LMCloud+.035*_LMSnow;
     half3 color=lerp(aerial(bed,i.ws),scene*half3(.873,.93,.899),fresnel);
+    color+=half3(.142,.15,.149)*stroke*(1.-.91*_LMNight);
+    color*=1.-.667*max(hullOcclusion,feathers);
     color+=half3(.075,.093,.108)*rainline*(1-.85*_LMNight);
     float sun=saturate(dot(reflected,_WorldSpaceLightPos0.xyz));
     float shine=.117*pow(sun,74)+1.74*pow(sun,1120);
     color+=_LightColor0.rgb*(shine*(1-.9*_LMCloud)*(1-.35*rim)*(1-.38*weight));
     return half4(color,1);
   }
+  ENDCG
+ }
+ // Built-in camera depth is rendered through ShadowCaster. Omitting this
+ // surface made the obscurance pass shade the submerged keel through water.
+ Pass {
+  Tags { "LightMode"="ShadowCaster" }
+  Cull Off ZWrite On ZTest LEqual
+  CGPROGRAM
+  #pragma target 3.5
+  #pragma vertex vert
+  #pragma fragment frag
+  #pragma multi_compile_shadowcaster
+  #include "UnityCG.cginc"
+  float4 vert(float4 vertex:POSITION):SV_POSITION {
+    return UnityApplyLinearShadowBias(UnityObjectToClipPos(vertex));
+  }
+  float4 frag():SV_Target{return 0;}
   ENDCG
  }
 }

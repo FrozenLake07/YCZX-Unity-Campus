@@ -69,7 +69,7 @@ public sealed class CampusQA : MonoBehaviour {
     bool captureActive;
     void LateUpdate(){
         if(!captureActive)return;
-        int samples=new[]{1,2,4}[walk.Quality];
+        int samples=Mathf.Max(1,QualitySettings.antiAliasing);
         if(surface.antiAliasing!=samples){
             walk.eye.targetTexture=null;surface.Release();surface.antiAliasing=samples;surface.Create();walk.eye.targetTexture=surface;
         }
@@ -84,7 +84,9 @@ public sealed class CampusQA : MonoBehaviour {
         RenderTexture.active=surface;
         Texture2D img=new Texture2D(surface.width,surface.height,TextureFormat.RGB24,false);
         img.ReadPixels(new Rect(0,0,surface.width,surface.height),0,0);img.Apply();
-        File.WriteAllBytes(Path.Combine(dir,name+".jpg"),img.EncodeToJPG(96));Destroy(img);RenderTexture.active=previous;
+        bool png=Walk.HasArg("-lossless") || CaptureMode(name)>=3;
+        File.WriteAllBytes(Path.Combine(dir,name+(png?".png":".jpg")),png?img.EncodeToPNG():img.EncodeToJPG(96));
+        Destroy(img);RenderTexture.active=previous;
     }
     void ResetView(int index){
         walk.JumpTo(index);
@@ -142,8 +144,19 @@ public sealed class CampusQA : MonoBehaviour {
         Log($"END {index}");
     }
 
-    [Serializable] public class Plate {public string name;public Vector3 at,dir;public int weather,season,tier;public float time,fov,focus,travel,advance;}
+    [Serializable] public class Plate {public string name;public Vector3 at,dir;public int weather,season,tier;public float time,fov,focus,travel,advance,roll;}
     [Serializable] public class Plan {public Plate[] views;}
+    // Only the explicit -campusQA -plan path sets these shader checks.
+    // Channel views skip colour grading and film effects, then save losslessly.
+    static readonly string[] captureModes = {
+        "Gray", "Static", "Albedo", "Rough", "Normal", "Contact", "Glass", "Checker", "FlatN", "FlatR",
+        "GrayAll", "RakeL", "RakeR"
+    };
+    static int CaptureMode(string name){
+        for(int i=0;i<captureModes.Length;i++)
+            if(name.EndsWith(captureModes[i],StringComparison.Ordinal))return i+1;
+        return 0;
+    }
     IEnumerator ShootPlan(string file){
         foreach(var u in FindObjectsOfType<Canvas>())u.enabled=false;
         var wait=new WaitForEndOfFrame();
@@ -157,9 +170,13 @@ public sealed class CampusQA : MonoBehaviour {
             walk.SetQuality(v.tier);walk.Climate.SetAuto(false);
             walk.Climate.SetSeason(v.season);walk.Climate.SetTime(v.time);walk.Climate.SetWeather(v.weather);
             walk.eye.fieldOfView=v.fov;
-            Shader.SetGlobalFloat("_LMTest17",v.name.EndsWith("Gray")?1:v.name.EndsWith("Static")?2:0);
+            walk.SetSightline(v.at.y);
+            int mode=CaptureMode(v.name);
+            Shader.SetGlobalFloat("_LMTest17",mode);
+            walk.eye.GetComponent<Lens>().ChannelPreview=(mode>=3 && mode<=8) || (mode>=11 && mode<=13);
             Log("LENS17 "+v.name+" "+walk.eye.nearClipPlane+" "+walk.eye.farClipPlane+" HDR="+walk.eye.allowHDR+" AA="+QualitySettings.antiAliasing+" Scale="+ScalableBufferManager.widthScaleFactor+" FOV="+v.fov+" Sun="+walk.key.intensity);
             walk.eye.transform.position=v.at;walk.eye.transform.forward=v.dir.normalized;
+            if (v.roll != 0) walk.eye.transform.localRotation *= Quaternion.AngleAxis(v.roll,Vector3.forward);
             if(film){
                 var eye=walk.eye.transform;
                 var start=eye.position;
@@ -173,6 +190,7 @@ public sealed class CampusQA : MonoBehaviour {
                     float t=Mathf.Lerp(j/89f,Mathf.SmoothStep(0,1,j/89f),.48f);
                     eye.position=start+dir*((t-.5f)*drift)+front*(t*dolly-(v.focus>0?dolly*.5f:.08f));
                     eye.LookAt(center);
+                    if(v.roll != 0) eye.localRotation *= Quaternion.AngleAxis(v.roll,Vector3.forward);
                     if(j==0)for(int k=0;k<10;k++)yield return wait;
                     yield return wait;
                     if(!Walk.HasArg("-proof")||j==0||j==45||j==89)Shot($"f{count*90+j:D5}");
@@ -184,6 +202,8 @@ public sealed class CampusQA : MonoBehaviour {
             }
             Log($"PLAN {v.name} Q{v.tier} grass={cover.Visible} tris={cover.TriangleCount} draws={cover.Batches}");
         }
+        Shader.SetGlobalFloat("_LMTest17",0);
+        walk.eye.GetComponent<Lens>().ChannelPreview=false;
         Log("PLAN DONE");
     }
     IEnumerator BoardsAndClocks(){
@@ -249,7 +269,15 @@ public sealed class CampusQA : MonoBehaviour {
             walk.JumpTo(oldIndex);
         }
         bool uhd=Walk.HasArg("-uhd") && Walk.HasArg("-plan");
-        surface=new RenderTexture(uhd?3840:Screen.width,uhd?2160:Screen.height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+        int width=uhd?3840:Screen.width, height=uhd?2160:Screen.height;
+        if(Walk.HasArg("-plan") && Walk.HasArg("-captureSize")){
+            string[] size=Option("-captureSize","").Split('x');
+            int limit=SystemInfo.maxTextureSize;
+            if(size.Length!=2 || !int.TryParse(size[0],out width) || !int.TryParse(size[1],out height)
+                || width<1 || height<1 || width>limit || height>limit)
+                throw new ArgumentException("Use -captureSize WIDTHxHEIGHT, within the GPU texture limit.");
+        }
+        surface=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
         Log($"OUTPUT {surface.width}x{surface.height} camera={walk.eye.name} scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().path} linear={QualitySettings.activeColorSpace} builtin={UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline==null}");
         surface.Create();sync=new Texture2D(1,1,TextureFormat.RGB24,false);
         walk.eye.enabled=false;walk.eye.targetTexture=surface;

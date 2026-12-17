@@ -185,25 +185,40 @@ public sealed class WaterReflection : System.IDisposable
         if(slopes) Object.Destroy(slopes);
     }
 
-    // Fourier components on a periodic lattice. Linear, mip-filtered XY slopes
-    // avoid aliasing and high-frequency trigonometry on the integrated-GPU path.
+    // Periodic, phase-scrambled wave spectrum. XY store surface derivatives.
+    // ZW hold a separate capillary band, also filtered in linear space.
     static Texture2D BuildSlopes()
     {
-        const int n=128;
+        const int n=256;
         var pixels=new Color32[n*n];
         float[] sine=new float[n];
         for(int i=0;i<n;i++) sine[i]=Mathf.Sin(i*(Mathf.PI*2/n));
-        for(int y=0;y<n;y++)
-        for(int x=0;x<n;x++)
+        var field=new Vector4[n*n];
+        var seed=new System.Random(710391);
+        var used=new HashSet<int>();
+        for(int j=0;j<144;j++)
         {
-            float a=sine[( 4*x+ 7*y+ 6)&127], b=sine[( 7*x- 4*y+46)&127];
-            float c=sine[(11*x+ 3*y+30)&127], d=sine[(-3*x+13*y+81)&127];
-            float e=sine[(-8*x+17*y+63)&127], f=sine[(19*x- 7*y+21)&127];
-            float g=sine[(22*x+11*y+39)&127], j=sine[(10*x+23*y+94)&127];
-            float sx=.14f*a+.20f*b+.19f*c-.06f*d-.064f*e+.11f*f+.08f*g+.04f*j;
-            float sz=.245f*a-.114f*b+.052f*c+.26f*d+.136f*e-.04f*f+.04f*g+.092f*j;
-            pixels[y*n+x]=new Color32((byte)(127.5f+127*sx+.5f),(byte)(127.5f+127*sz+.5f),
-                (byte)(127.5f+44*a+33*c-27*d+17*f+.5f),(byte)(127.5f+51*e+42*g+30*j+.5f));
+            bool shortWaves=j>=72;
+            int kx, kz;
+            do {
+                float azimuth=Mathf.PI*(float)seed.NextDouble();
+                float k=(shortWaves?24f:4.5f)*Mathf.Pow(shortWaves?3.2f:5.2f,(float)seed.NextDouble());
+                kx=Mathf.RoundToInt(k*Mathf.Cos(azimuth));
+                kz=Mathf.RoundToInt(k*Mathf.Sin(azimuth));
+            } while(!used.Add(kz*n+kx));
+            float gain=(.047f+.033f*(float)seed.NextDouble())/Mathf.Sqrt(kx*kx+kz*kz);
+            Vector4 dir=shortWaves?new Vector4(0,0,gain*kx,gain*kz):new Vector4(gain*kx,gain*kz,0,0);
+            int phase=seed.Next(n);
+            for(int y=0;y<n;y++)
+            {
+                int q=phase+kz*y;
+                for(int x=0;x<n;x++,q+=kx)
+                    field[y*n+x]+=dir*sine[q&(n-1)];
+            }
+        }
+        for(int j=0;j<field.Length;j++){
+            Vector4 f=field[j];
+            pixels[j]=new Color(f.x*.5f+.5f,f.y*.5f+.5f,f.z*.5f+.5f,f.w*.5f+.5f);
         }
         var tex=new Texture2D(n,n,TextureFormat.RGBA32,true,true){
             name="涟漪 · 水面斜率", hideFlags=HideFlags.HideAndDontSave,
@@ -249,35 +264,52 @@ public sealed class WaterReflection : System.IDisposable
     static Texture2D BuildShore()
     {
         if(!SystemInfo.SupportsTextureFormat(TextureFormat.R8)) return null;
+        // Lake and wake are independently editable meshes with identical edge
+        // coordinates. Match their positions across mesh and material splits
+        // before cancelling pairs. Retain the authored sub-millimetre crests.
+        var positions=new List<Vector3>();
+        var shared=new Dictionary<Vector2,int>();
+        var edges=new HashSet<ulong>();
+        int Index(Vector3 p) {
+            var key=new Vector2(p.x,p.z);
+            if(shared.TryGetValue(key,out int old))return old;
+            int id=positions.Count;
+            shared.Add(key,id);
+            positions.Add(p);
+            return id;
+        }
         foreach(var f in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
         {
             if(f.gameObject.layer!=WaterLayer) continue;
             Mesh mesh=f.sharedMesh;
-            if(!mesh || !mesh.isReadable || mesh.vertexCount<16 || mesh.vertexCount>65535) continue;
+            if(!mesh || !mesh.isReadable) continue;
             var vertices=mesh.vertices;
             var m=f.transform.localToWorldMatrix;
             for(int i=0;i<vertices.Length;i++) vertices[i]=m.MultiplyPoint3x4(vertices[i]);
             var indices=mesh.triangles;
-            var edges=new HashSet<ulong>();
             for(int i=0;i<indices.Length;i+=3)
             {
                 int a=indices[i],b=indices[i+1],c=indices[i+2];
-                if(Mathf.Abs(vertices[a].y-Lake)>.0005f ||
-                   Mathf.Abs(vertices[b].y-Lake)>.0005f ||
-                   Mathf.Abs(vertices[c].y-Lake)>.0005f) continue;
+                if(Mathf.Abs(vertices[a].y-Lake)>.004f ||
+                   Mathf.Abs(vertices[b].y-Lake)>.004f ||
+                   Mathf.Abs(vertices[c].y-Lake)>.004f) continue;
+                a=Index(vertices[a]);b=Index(vertices[b]);c=Index(vertices[c]);
+                if(a==b || b==c || a==c)continue;
                 Edge(edges,a,b);Edge(edges,b,c);Edge(edges,c,a);
             }
-            if(edges.Count<3) continue;
-            byte[] pixels=new byte[W*H];
-            foreach(ulong k in edges) Mark(pixels,vertices[(int)(k>>32)],vertices[(int)(k&0xffffffffUL)]);
-            var tex=new Texture2D(W,H,TextureFormat.R8,true,true){
-                name="鹿鸣湖 · 岸线", hideFlags=HideFlags.HideAndDontSave,
-                wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear
-            };
-            tex.SetPixelData(pixels,0);tex.Apply(true,true);
-            return tex;
         }
-        return null;
+        if(edges.Count<3)return null;
+        #if CAMPUS_QA
+        Debug.Log($"LUMING SHORE vertices={positions.Count} edges={edges.Count}");
+        #endif
+        byte[] pixels=new byte[W*H];
+        foreach(ulong k in edges) Mark(pixels,positions[(int)(k>>32)],positions[(int)(k&0xffffffffUL)]);
+        var tex=new Texture2D(W,H,TextureFormat.R8,true,true){
+            name="鹿鸣湖 · 岸线", hideFlags=HideFlags.HideAndDontSave,
+            wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear
+        };
+        tex.SetPixelData(pixels,0);tex.Apply(true,true);
+        return tex;
     }
 
     void MakeMaps()

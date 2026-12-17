@@ -13,7 +13,7 @@ public sealed class CampusClimate : MonoBehaviour
     public float Night {get; private set;}
     public float Dusk {get; private set;}
     Walk walk;
-    Texture2D roofs, glow;
+    Texture2D roofs, glow, roadEdge;
     static readonly string[] Seasons={"春季","夏季","秋季","冬季"};
     static readonly string[] Weathers={"晴天","多云","雾","雨","雪"};
     static readonly float[] Lengths={6.25f,7f,6f,5.1f};
@@ -32,6 +32,7 @@ public sealed class CampusClimate : MonoBehaviour
         walk=owner;
         roofs=Map("LMRoof",2048,FilterMode.Point);
         glow=Map("LMGlow",1024,FilterMode.Bilinear);
+        roadEdge=Map("LMRoadEdge",4096,FilterMode.Bilinear);
         if(!owner.Automated){
             Hour=Mathf.Repeat(PlayerPrefs.GetFloat("Hour10",10),24);
             Season=Mathf.Clamp(PlayerPrefs.GetInt("Season10",1),0,3);
@@ -48,7 +49,7 @@ public sealed class CampusClimate : MonoBehaviour
         PlayerPrefs.SetInt("Auto10",Auto?1:0);
     }
     void OnApplicationQuit()=>Save();
-    void OnDestroy(){if(roofs)Destroy(roofs);if(glow)Destroy(glow);}
+    void OnDestroy(){if(roofs)Destroy(roofs);if(glow)Destroy(glow);if(roadEdge)Destroy(roadEdge);}
     public void SetTime(float v){if(!float.IsNaN(v)&&!float.IsInfinity(v)){Hour=Mathf.Repeat(v,24);Apply();}}
     public void SetSeason(int v){Season=Mathf.Clamp(v,0,3);Apply();}
     public void SetWeather(int v){Weather=Mathf.Clamp(v,0,4);Apply();}
@@ -85,8 +86,10 @@ public sealed class CampusClimate : MonoBehaviour
         Shader.SetGlobalVector("_Solar",-sun.transform.forward);
         Shader.SetGlobalFloat("_Dusk",Dusk);
         Shader.SetGlobalFloat("_LMNight",Night);
+        float afterHours=Blend(20.05f,21.25f,Hour)+1f-Blend(4.55f,5.6f,Hour);
+        Shader.SetGlobalFloat("_LMAfterHours",afterHours*Night);
         Shader.SetGlobalFloat("_LMCloud",cloud);
-        Shader.SetGlobalFloat("_LMMist",Weather==2?.746f:Weather==3?.24f:Weather==4?.263f:Weather==1?.05f:0);
+        Shader.SetGlobalFloat("_LMMist",Weather==2?.746f:Weather==3?.24f:Weather==4?.136f:Weather==1?.05f:0);
         Shader.SetGlobalFloat("_LMWet",Weather==3?1:Weather==2?.16f:0);
         Shader.SetGlobalFloat("_LMSnow",Weather==4?1:0);
         Shader.SetGlobalFloat("_LMSeason",Season);

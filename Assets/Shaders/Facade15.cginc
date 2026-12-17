@@ -20,6 +20,59 @@ float3 lmPaneNormal(float3 p,float3 n,float dist){
     return normalize(n+w*(tangent*bow.x+float3(0,bow.y,0)));
 }
 
+#ifdef LM_LAKE_WALL
+float _LMGlassSlices;
+// The west-facing curtain wall reflects across the panorama seam at -X.
+// Daylight.cs sets U to repeat and V to clamp for this paired sampler.
+SamplerState sampler_LMGlass;
+bool lmLakePane(float3 p,float3 n){
+    float planeX=78.36168-(p.y-4.293)*.129;
+    return n.x<-.97 && abs(n.z)<.08 && abs(p.x-planeX)<.026 &&
+           p.y>4.271 && p.y<15.55 && abs(p.z+192.)<18.468;
+}
+half4 lmLakeSample(float3 hit,float station,float mip){
+    float3 d=normalize(hit-float3(73.,8.75,-204.30+station*12.30));
+    float2 uv=.5+float2(atan2(d.z,d.x)*.159154943,asin(clamp(d.y,-.99999,.99999))*.318309886);
+    return _LMGlass.SampleLevel(sampler_LMGlass,float3(uv,11.+station),mip);
+}
+half3 lmLakeReflection(float3 p,float3 r,float dist,out half outer,out half clearSky){
+    outer=1.;
+    // A single reflected lake ray is baked for these three probes. An open
+    // sky texel below the horizon therefore uses the upward sky direction.
+    half3 sky=SkyLight(float3(r.x,abs(r.y),r.z));
+    half skyAmount=smoothstep(-.19,.07,r.y);
+    half3 shore=half3(.068,.113,.117)*(1.-.91*_LMNight);
+    half3 result=lerp(shore,sky,skyAmount);
+    clearSky=skyAmount;
+    UNITY_BRANCH if(_LMGlassReady>.5 && _LMGlassSlices>=14. && _LMQuality>.5 && dist<167.){
+        // Reproject to the opposite bank, side banks, or the lake level,
+        // whichever is hit first. Probe selection depends on the pane alone.
+        float west=(p.x-25.)/max(.001,-r.x);
+        float side=(r.z<0.?p.z+239.:-145.-p.z)/max(.001,abs(r.z));
+        float water=(p.y+.322)/max(.001,-r.y);
+        float3 hit=p+r*min(min(west,side),water);
+        float u=clamp((p.z+204.30)/12.30,0.,2.);
+        float first=min(1.,floor(u));
+        float blend=smoothstep(.12,.88,u-first);
+        float mip=clamp(log2(max(1.,dist*.033)),.07,2.30)+.39*_LMWet;
+        half4 a=lmLakeSample(hit,first,mip);
+        half4 b=lmLakeSample(hit,first+1.,mip);
+        half4 atlas=lerp(a,b,blend);
+        half3 c=atlas.rgb;
+        half leaf=smoothstep(.014,.059,c.g-max(c.r,c.b)*1.13);
+        c=foliage(c,.37,leaf);
+        c*=lerp(half3(1.,1.,1.),half3(1.21,.764,.527),_Dusk);
+        c=lerp(c,c*.74+.034*atlas.a,_LMCloud);
+        c*=lerp(half3(1.,1.,1.),half3(.058,.094,.139),_LMNight);
+        c+=atlas.a*half3(.005,.003,.002)*_LMLit;
+        half visibility=(1.-smoothstep(114.,167.,dist))*(1.-.61*_LMMist);
+        clearSky=lerp(skyAmount,(1.-atlas.a)*smoothstep(-.018,.022,r.y),visibility);
+        result=lerp(result,c+(1.-atlas.a)*sky,visibility);
+    }
+    return result;
+}
+#endif
+
 half3 lmReflection(float3 p,float3 n,float3 r,float dist,out half outer,out half clearSky){
     half3 sky=SkyLight(r);
     half3 ground=lerp(half3(.089,.113,.094),half3(.28,.31,.337),_LMSnow);
@@ -83,10 +136,20 @@ half3 lmClosedWindow(float3 p,float3 n,float3 v,half3 pigment,float dist,
                      half exposure,half shadow,half3 sun,half3 sunColor){
     float3 N=lmPaneNormal(p,n,dist);
     float3 r=reflect(-v,N);
-    half outer,clearSky;
-    half3 reflected=lmReflection(p,n,r,dist,outer,clearSky);
+    half outer=0.,clearSky=0.;
+    half3 reflected=0.;
     float facing=saturate(dot(n,v));
     float fresnel=pow(1.-facing,4.6);
+#ifdef LM_LAKE_WALL
+    // The two west spandrels (P41, P48) have a silvered back and real
+    // 5 x 2 mullions. Both look across the lake. Preserve the authored
+    // blue pigment and the opaque backing, with no simulated blind.
+    bool spandrel=n.x<-.99 && abs(p.x-75.8745)<.012 && p.y>4.285 && p.y<6.903 &&
+                  abs(abs(p.z+192.)-21.356)<2.733;
+    UNITY_BRANCH if(spandrel)reflected=lmLakeReflection(p,r,dist,outer,clearSky);
+    else
+#endif
+        reflected=lmReflection(p,n,r,dist,outer,clearSky);
     bool admin=abs(n.z)>.99 && abs(p.x)<43. && (abs(p.z+59.47)<.19 || abs(p.z+42.48)<.22);
     // The administrative office bays are 7.176m across. Floor levels
     // are not equally spaced in the glazed lobby and on the top floor.
@@ -131,6 +194,13 @@ half3 lmClosedWindow(float3 p,float3 n,float3 v,half3 pigment,float dist,
     spec=lerp(spec,.76,fresnel);
     half3 tint=lerp(half3(.91,.98,.989),sqrt(saturate(pigment))*1.45,.15);
     half3 glass=back*(1.-spec)+reflected*tint*spec;
+#ifdef LM_LAKE_WALL
+    if(spandrel){
+        half3 film=lerp(pigment*.922,half3(.87,.92,.94),fresnel);
+        half3 backing=pigment*.078*(.17+.37*exposure)*(1.-.91*_LMNight);
+        glass=reflected*film+backing;
+    }
+#endif
     float ndl=saturate(dot(r,sun));
     glass+=sunColor*shadow*clearSky*(.93*pow(ndl,650)+.044*pow(ndl,63));
     return glass;

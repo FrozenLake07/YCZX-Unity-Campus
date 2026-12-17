@@ -63,7 +63,10 @@ half3 aerial(half3 col,float3 p){
     float3 ray=p-_WorldSpaceCameraPos;float d=length(ray);
     float glow=pow(saturate(dot(ray/max(.001,d),_WorldSpaceLightPos0.xyz)),6);
     float farField=smoothstep(26.,135.,d);
-    float fog=1-exp2(-max(d-5,0)*(.00092+.00119*farField+.0016*_Dusk+_LMMist*.028));
+    // Integrate a shallower ground haze layer along high aerial sight lines.
+    float optical=max(0.,max(_WorldSpaceCameraPos.y,p.y)-32.)*lerp(.0125,.044,smoothstep(42.,156.,_WorldSpaceCameraPos.y));
+    float pathDensity=optical<.0001 ? 1. : (1.-exp(-optical))/max(.0001,optical);
+    float fog=1-exp2(-max(d-5,0)*(pathDensity*(.00092+.00119*farField+.0016*_Dusk)+_LMMist*.028));
     fog=max(fog,smoothstep(.71*_LMRange,_LMRange,d));
     return lerp(col,hazeTint()*(1+glow*.23*(1-_LMCloud)),fog);
 }
