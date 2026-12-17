@@ -106,6 +106,8 @@ SubShader {
     o.relative=o.ws-_WorldSpaceCameraPos;
     o.botanical=0.;
     if(!lmFloweringVisible(v.color.a,_LMSeason))o.pos=0.;
+    bool cherry=abs(v.color.a*255.-197.5)<.9 || abs(v.color.a*255.-200.)<.5;
+    if(cherry || abs(v.color.a*255.-199.)<.5 || abs(v.color.a*255.-195.)<.5)o.botanical=mul(v.botanical,(float3x3)unity_WorldToObject);
     if(abs(v.color.a*255.-185.)<.5){
         if(!lmLotusVisible(v.color.b,_LMSeason))o.pos=0.;
         o.botanical=mul(v.botanical,(float3x3)unity_WorldToObject);
@@ -116,8 +118,8 @@ SubShader {
         float hi=floor(q.b*(1./16.));
         float2 tex=(q.rg*16.+float2(hi,q.b-hi*16.))*(1./4095.);
         o.tint=half4(tex,0.,v.color.a);
-    }else if(abs(v.color.a*255.-187.)<.5 || abs(v.color.a*255.-183.)<.5 || abs(v.color.a*255.-185.)<.5){
-        // Willow, maple and lotus surfaces encode UV in RG and a palette selector in B.
+    }else if(cherry || abs(v.color.a*255.-187.)<.5 || abs(v.color.a*255.-183.)<.5 || abs(v.color.a*255.-185.)<.5){
+        // Cherry, willow, maple and lotus surfaces encode UV in RG and a palette selector in B.
         o.tint=v.color;
         if(abs(v.color.a*255.-185.)<.5 && v.color.b*255.<15.5){
             float2 q=v.color.rg*2.-1.;
@@ -186,6 +188,7 @@ SubShader {
   #include "Willow.cginc"
   #include "Maple.cginc"
   #include "Lotus.cginc"
+  #include "CherryLights.cginc"
   #include "Skiff.cginc"
   #include "LakeLights.cginc"
   #include "CourtLights.cginc"
@@ -223,6 +226,13 @@ SubShader {
     UNITY_BRANCH if(k==187)return lmWillow(p,n,v,l,sh,b,dist);
     UNITY_BRANCH if(k==181)return lmLakeLamp(p,n,l,sh,b);
     UNITY_BRANCH if(k==182)return lmSkiff(p,n,v,l,sh,b,dist);
+    UNITY_BRANCH if(k==199)return lmPrunusBark(p,n,i.botanical,v,l,sh,b,dist);
+    if(k==195 && dot(i.botanical,i.botanical)>.06){
+        n=normalize(i.botanical);
+        n=dot(n,v)<0?-n:n;
+        diffuse=saturate(dot(n,l));
+    }
+    UNITY_BRANCH if(k==197 || k==198 || k==200)return lmPrunus(p,n,i.botanical,v,l,sh,b,k!=197);
     UNITY_BRANCH if(k==185)return lmLotus(p,n,i.botanical,v,l,sh,b,dist);
     UNITY_BRANCH if(k==183)return lmMaple(p,n,v,l,sh,b,dist);
     if(_LMTest17==8. && k==178)return half4(lmPineCheck(p,n),1.);
@@ -296,7 +306,7 @@ SubShader {
       indirect+=b*half3(.314,.248,.198)*(1.-_LMNight)*(.38+.62*saturate(-dot(n,l)));
       if(b.r>.52&&b.g<.25)b*=half3(1.13,.695,.79);
     }else if(k==34 || k==195){
-      // Separate authored lilac racemes and cherry petals. Preserve the white
+      // Lilac racemes, cherry stamens and fallen petals. Preserve the white
       // throats and closed violet tips in direct light and in the lee of a beam.
       bool pedicel=b.b<.205 && b.b<b.r && b.r<.285;
       half back=saturate(dot(-v,l));

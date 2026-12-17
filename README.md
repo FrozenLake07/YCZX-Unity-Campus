@@ -16,6 +16,14 @@
 
 ## 更新日志
 
+### v17.5 · 花廊盛放与樱花近景
+
+[下载 Windows 版 v17.5](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.5/YCZX-Unity-Campus-v17.5-Windows-x64.zip) · [下载 Blender 模型 v17.5](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.5/YCZX-Blender-Campus-v17.5.zip) · [版本详情](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/tag/v17.5)
+
+- 重做教学楼 A 旁的粉樱、半圆连廊和鹿鸣湖畔的白花。近看能看到花瓣上的细脉、卷边和花蕊，夏秋有独立的展叶层。
+- 沿教学楼入口、白廊、弯道和廊尾补入 3,560 串紫藤，让花穗从梁架内外错落垂下。按 `F6` 选春季可看盛花。
+- 把教学楼前的砖格接过缓坡，重铺樱花路转角和白廊东侧坡口，拓宽八角亭东口与圆形场地之间的步道。
+
 ### v17.4 · 春日紫藤与樱花
 
 [下载 Windows 版 v17.4](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.4/YCZX-Unity-Campus-v17.4-Windows-x64.zip) · [下载 Blender 模型 v17.4](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.4/YCZX-Blender-Campus-v17.4.zip) · [版本详情](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/tag/v17.4)

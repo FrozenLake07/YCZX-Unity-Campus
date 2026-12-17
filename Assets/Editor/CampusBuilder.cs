@@ -58,7 +58,7 @@ public static class CampusBuilder {
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
         PlayerSettings.productName="LuMing";
         PlayerSettings.companyName="Luming Studio";
-        PlayerSettings.bundleVersion="17.3";
+        PlayerSettings.bundleVersion="17.5";
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.defaultScreenWidth=1600;PlayerSettings.defaultScreenHeight=900;
         PlayerSettings.defaultIsNativeResolution=false;PlayerSettings.fullScreenMode=FullScreenMode.Windowed;PlayerSettings.resizableWindow=true;

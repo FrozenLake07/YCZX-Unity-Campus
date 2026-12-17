@@ -70,7 +70,10 @@ static const float2 lmCourtPeriod=float2(3.604,4.320);
 static const float2 lmCourtBand=float2(.310,.352);
 bool lmInlay(float3 p,half3 base){
     // 213 caps are at 4.0 mm, the four raised caps are at 5.4 mm.
-    return abs(p.x)<54.31 && p.z>6.73 && p.z<33.03 && p.y>.0036 && p.y<.0058 &&
+    bool flatPad=abs(p.x)<54.31 && p.z>6.73 && p.z<33.03 && p.y>.0036 && p.y<.0058;
+    bool apron=p.x>57.54 && p.x<65.116 && p.z>-1.91 && p.z<33.022 && p.y>-.309 && p.y<.005;
+    float2 off=(frac((p.xz-lmCourtOrigin)/lmCourtPeriod+.5)-.5)*lmCourtPeriod;
+    return (flatPad || (apron && max(abs(off.x),abs(off.y))<.1761)) &&
            lmColour(base,float3(55.,43.,36.));
 }
 float2 lmInlayUV(float2 metres){
@@ -82,10 +85,11 @@ half2 lmCourtSlope(half2 encoded){
     return xy*rsqrt(max(.04,1.-dot(xy,xy)));
 }
 void lmCourtCrossCuts(float3 p,inout half3 paint,inout half rough,inout half2 slope){
-    // Only the two levels of the surveyed teaching-court ribbons. The amber
+    // Surveyed courtyard ribbons and their graded eastern extension. The amber
     // strips between the sports halls belong to a different pattern.
     float2 px=max(fwidth(p.xz),.00005);
-    if(p.y<.00175 || p.y>.00325 || abs(p.x)>60. || p.z<5.6 || p.z>36.4)return;
+    bool apron=p.x>=54.301 && p.x<65.114 && p.z>-5.476 && p.z<=36.401 && p.y>-.309 && p.y<.005;
+    if(!apron && (p.y<.00175 || p.y>.00325 || abs(p.x)>60. || p.z<5.6 || p.z>36.4))return;
     float2 q=(p.xz-lmCourtOrigin)/lmCourtPeriod;
     float2 along=frac(q)-.5;
     float2 pitch=lmCourtPeriod*.134;
@@ -94,7 +98,8 @@ void lmCourtCrossCuts(float3 p,inout half3 paint,inout half rough,inout half2 sl
     float2 keep=1.-smoothstep(.39,.438,abs(along));
     float2 halfWidth=float2(.002,.002);
     float2 bevel=lmBand(offset+.0031,halfWidth*.55,px)-lmBand(offset-.0031,halfWidth*.55,px);
-    float2 axis=p.y<.0025?float2(1.,0.):float2(0.,1.);
+    bool horizontal=apron?(abs(along.y)>abs(along.x)):(p.y<.0025);
+    float2 axis=horizontal?float2(1.,0.):float2(0.,1.);
     half cut=dot(lmBand(offset,halfWidth,px)*keep,axis);
     paint*=1.-.591*cut;
     slope+=axis*keep*bevel*.176;
