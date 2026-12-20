@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 // Mesh assets share one compact source. File axes and front faces are already converted.
-[ScriptedImporter(7,"lum")]
+[ScriptedImporter(9,"lum")]
 public class CampusImporter : ScriptedImporter {
     public override void OnImportAsset(AssetImportContext ctx) {
         using (var f = new BinaryReader(File.OpenRead(ctx.assetPath))) {
@@ -31,6 +31,9 @@ public class CampusImporter : ScriptedImporter {
                 if(!physics){
                     var rgba=f.ReadBytes(nv*4);
                     m.SetVertexBufferData(rgba,0,0,nv*4,1,fl);
+                    if(layer==21 || layer==23) for(int j=3;j<rgba.Length;j+=4){
+                        if(rgba[j]==243 || rgba[j]==244 || rgba[j]==248){curved=true;break;}
+                    }
                     // Lake plants and cherry blossom meshes have shared vertices. Keep
                     // their smooth surface normals across the individual faces.
                     if(layer==1) for(int j=3;j<rgba.Length;j+=4) {

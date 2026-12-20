@@ -20,6 +20,13 @@ public sealed class Grove : MonoBehaviour
     public Material canopy;
     public Walk owner;
     readonly Matrix4x4[] batch=new Matrix4x4[256];
+    // Separate by actual work. Never turn off an in-range caster simply
+    // because its crown is outside the camera frustum. No frame allocations.
+    readonly Matrix4x4[] sunOnly176=new Matrix4x4[256];
+    readonly Matrix4x4[] cameraOnly176=new Matrix4x4[256];
+#if CAMPUS_QA
+    bool legacyGrove176;
+#endif
     readonly Plane[] planes=new Plane[6];
     static readonly int Radius=Shader.PropertyToID("_GroveRange");
     public int Visible {get;private set;}
@@ -405,6 +412,10 @@ public sealed class Grove : MonoBehaviour
         }finally{Resources.UnloadAsset(raw);}
     }
     void Awake(){
+#if CAMPUS_QA
+        legacyGrove176=Walk.HasArg("-groveLegacy");
+        Debug.Log(legacyGrove176?"LM176 GROVE legacy":"LM176 GROVE split");
+#endif
         ReadCrown();
         var forms=new List<Form>(types);
         if(SystemInfo.supportsInstancing&&SystemInfo.supports32bitsIndexBuffer){
@@ -496,27 +507,73 @@ public sealed class Grove : MonoBehaviour
         float stairR2=owner.Quality==2?(radius+22f)*(radius+22f)-h*h:r2;
         if(stairR2<=0&&shrubs==null)return;
         GeometryUtility.CalculateFrustumPlanes(cam,planes);
+        // Keep the original path for low, medium, aerial views without
+        // branch shadows, and the explicit same-binary QA baseline.
+        bool splitSun=shade>0f;
+#if CAMPUS_QA
+        if(legacyGrove176)splitSun=false;
+#endif
+        float shade2=shade*shade;
         foreach(var form in liveTypes){
             bool permanent=form.plantedShrub;
             if(!permanent&&stairR2<=0)continue;
-            int count=0;
+            int count=0,sunCount=0,cameraCount=0;
             for(int i=0;i<form.trees.Length;i++){
                 var m=form.trees[i];float dx=m.m03-p.x,dz=m.m23-p.z;
                 float d=dx*dx+dz*dz;
                 if(!permanent&&d>=r2&&(d>=westR2||!WestRow(m))&&
                    (d>=stairR2||!StairCrown(m)))continue;
-                if(d>=shade*shade&&!GeometryUtility.TestPlanesAABB(planes,form.bounds[i]))continue;
-                batch[count++]=m;
-                if(count==batch.Length){Draw(form,count,shade>0);count=0;}
+                if(!splitSun){
+                    if(d>=shade2&&!GeometryUtility.TestPlanesAABB(planes,form.bounds[i]))continue;
+                    batch[count++]=m;
+                    if(count==batch.Length){
+                        Draw176(form,batch,count,shade>0&&!permanent?ShadowCastingMode.On:ShadowCastingMode.Off);
+                        count=0;
+                    }
+                    continue;
+                }
+                // Grove.cginc: outside shade2, groveShadowWeight is zero.
+                // Keep the entire 2.7 m transition, not just the opaque core.
+                // Only the original canopy cards cast beyond that radius.
+                bool near=d<shade2;
+                bool casts=near&&!permanent;
+                Bounds bounds=form.bounds[i];
+                // Inside shade2 the old path bypassed frustum tests. Leave
+                // extra margin for wind and the last pixels at screen edges.
+                if(near)bounds.Expand(.8f);
+                bool seen=GeometryUtility.TestPlanesAABB(planes,bounds);
+                if(!seen){
+                    if(!casts)continue;
+                    sunOnly176[sunCount++]=m;
+                    if(sunCount==sunOnly176.Length){
+                        Draw176(form,sunOnly176,sunCount,ShadowCastingMode.ShadowsOnly);
+                        sunCount=0;
+                    }
+                }else if(casts){
+                    batch[count++]=m;
+                    if(count==batch.Length){
+                        Draw176(form,batch,count,ShadowCastingMode.On);
+                        count=0;
+                    }
+                }else{
+                    cameraOnly176[cameraCount++]=m;
+                    if(cameraCount==cameraOnly176.Length){
+                        Draw176(form,cameraOnly176,cameraCount,ShadowCastingMode.Off);
+                        cameraCount=0;
+                    }
+                }
             }
-            if(count!=0)Draw(form,count,shade>0);
+            if(count!=0)
+                Draw176(form,batch,count,shade>0&&!permanent?ShadowCastingMode.On:ShadowCastingMode.Off);
+            if(sunCount!=0)Draw176(form,sunOnly176,sunCount,ShadowCastingMode.ShadowsOnly);
+            if(cameraCount!=0)Draw176(form,cameraOnly176,cameraCount,ShadowCastingMode.Off);
         }
     }
-    void Draw(Form form,int count,bool shade){
+    void Draw176(Form form,Matrix4x4[] matrices,int count,ShadowCastingMode mode){
         Visible+=count;
         var material=form.plantedShrub?form.plantedShrub:form.mesh==garden&&gardenMaterial?gardenMaterial:canopy;
-        Graphics.DrawMeshInstanced(form.model,0,material,batch,count,null,
-          shade&&!form.plantedShrub?ShadowCastingMode.On:ShadowCastingMode.Off,true,23,owner.eye,LightProbeUsage.Off,null);
+        Graphics.DrawMeshInstanced(form.model,0,material,matrices,count,null,
+          mode,true,23,owner.eye,LightProbeUsage.Off,null);
     }
     void OnDisable(){
         Shader.SetGlobalFloat(Radius,0);Shader.SetGlobalFloat(GardenReady,0);

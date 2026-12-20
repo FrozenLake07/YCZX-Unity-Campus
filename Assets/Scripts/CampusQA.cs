@@ -53,6 +53,18 @@ public sealed class CampusQA : MonoBehaviour {
             Place(origins[j]);for(int t=0;t<72;t++)cc.Move((j==0?Vector3.back:Vector3.right)*.045f-Vector3.up*.05f);
             Log($"FENCE {j} {((j==0?transform.position.z>-97.8f:transform.position.x<139.805f)?"PASS":"FAIL")} {transform.position:F3}");
         }
+        foreach(var barrier in new[]{
+            (new Vector3(-165.8f,-.403f,-232.66f),Vector3.right,"West"),
+            (new Vector3(-165.8f,-.403f,-103.8f),Vector3.right,"WestNorth"),
+            (new Vector3(-116.57f,-.463f,-291.34f),Vector3.forward,"SouthWest"),
+            (new Vector3(68.5f,-.463f,-291.4f),Vector3.forward,"SouthEast"),
+            (new Vector3(-53.55f,-.477f,68.95f),Vector3.forward,"River")
+        }){
+            Place(barrier.Item1);
+            for(int k=0;k<120;k++)cc.Move(barrier.Item2*.044f-Vector3.up*.054f);
+            float progress=Vector3.Dot(transform.position-barrier.Item1,barrier.Item2);
+            Log($"WALL176 {barrier.Item3} {(progress>.83f&&progress<2.45f&&cc.isGrounded?"PASS":"FAIL")} {progress:F3} pos={transform.position:F3}");
+        }
         bool wall=Physics.Raycast(new Vector3(12.31f,1.7f,-3.91f),Vector3.forward,2.4f);
         Log($"A1 {(!wall?"PASS":"FAIL")} centre should be open, wall={wall}");
         Log($"TRAILS {passed}/{tried} STEPS {steps}");
@@ -322,16 +334,17 @@ public sealed class CampusQA : MonoBehaviour {
             void Click(string target){GameObject.Find(target).GetComponent<Button>().onClick.Invoke();}
             bool ok=true;var initial=walk.Sunset;
             var guide=GetComponent<Guide>();
-            Click("NextPage");ok&=guide.PageIndex==1;yield return wait;Shot("guide2");
-            Click("NextPage");ok&=guide.PageIndex==2;yield return wait;Shot("guide3");
-            Click("NextPage");ok&=guide.PageIndex==3;yield return wait;Shot("guide4");
+            for(int page=1;page<guide.PageCount;page++){
+                Click("NextPage");ok&=guide.PageIndex==page;
+                yield return wait;Shot("guide"+(page+1));
+            }
             Click("NextPage");ok&=guide.PageIndex==0;
             Click("Toggle0");ok&=walk.Sunset!=initial;Click("Toggle0");
             Click("Toggle1");ok&=walk.Flying;Click("Toggle1");
             Click("Quality0");ok&=walk.Quality==0;Click("Quality2");ok&=walk.Quality==2;
             Click("Quit");Click("Cancel");
             for(int k=0;k<walk.Locations.Length;k++){
-                if(k>0&&k%12==0)Click("NextPage");
+                if(k>0&&k%Guide.PageSize==0)Click("NextPage");
                 Click("Stop"+(k+1));ok&=!walk.Paused&&walk.Index==k;walk.Pause(true);
             }
             Click("Continue");ok&=!walk.Paused;Log("GUIDE "+(ok?"PASS":"FAIL"));

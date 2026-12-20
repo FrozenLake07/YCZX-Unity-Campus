@@ -132,8 +132,8 @@ void lmPaving(float2 metres,int k,half quality,out half3 paint,out half rough,ou
     if(k==28)paint*=half3(1.695,1.841,1.832);
     half chips=LM_WRAP(_Chips,metres*.762).r-.508;
     half paste=LM_WRAP(_Plaster,metres*.5).g-.368;
-    half cast=LM_WRAP(_MortarRough,metres*.5).r-.768;
-    half grit=LM_WRAP(_PlasterRough,metres*.5).r-.919;
+    half cast=LM_ROUGH(5,metres*.5).r-.768;
+    half grit=LM_ROUGH(8,metres*.5).r-.919;
     slope=(LM_WRAP(_PlasterNormal,metres*.5).rg-.5)*(k>=25?.95:.61);
     rough=(k>=25?.776:k==23?.56:k==24?.68:.646)+.36*chips+cast+.63*grit;
     UNITY_BRANCH if(quality>.5 && (k==20||k==22||k==24)){
@@ -159,7 +159,7 @@ void ceramic(float2 uv,int k,float3 p,half3 ao,half3 baseColor,float dist,
     half plaster=LM_WRAP(_Plaster,uv*.28).r;
     float2 wash=uv*float2(.14,.078);
     float irregular=valueNoise(wash);
-    float grain=.54+(LM_WRAP(_PlasterRough,uv*.5).r-.919)*3.;
+    float grain=.54+(LM_ROUGH(8,uv*.5).r-.919)*3.;
     float drip=valueNoise(float2(uv.x*7.2+irregular*.44,uv.y*.63));
     float fine=valueNoise(uv*float2(29.7,1.07));
     float beads=saturate(drip*.92+fine*.69-.35);
@@ -184,7 +184,7 @@ void ceramic(float2 uv,int k,float3 p,half3 ao,half3 baseColor,float dist,
 void walkingSurface(float2 q,int k,float d,half3 ao,inout half3 paint,inout half rough){
     float2 slow=q*float2(.136,.083);
     float bank=valueNoise(slow+.197);
-    float fleck=LM_WRAP(_PlasterRough,q*.327).r;
+    float fleck=LM_ROUGH(8,q*.327).r;
     float mottled=.54+.18*(valueNoise(q.yx*.683)-.5)+.49*(LM_WRAP(_Chips,q*.57).r-.508);
     float patina=saturate(bank*.92+.34*mottled+.62*fleck-.44);
     float foot=saturate(1.08*ao.x+.84*ao.y);
@@ -206,7 +206,7 @@ void lmTarSample(float2 uv,out half3 colour,out half2 slope,out half rough){
     half w=1.-smoothstep(.041,.081,abs(frac(uv.x-.119+.5)-.5));
     colour=lerp(tex2D(_Street,uv).rgb,tex2D(_Street,repair).rgb,w);
     slope=lerp(LM_WRAP(_TarNormal,uv).rg,LM_WRAP(_TarNormal,repair).rg,w)-.5;
-    rough=lerp(LM_WRAP(_TarRough,uv).r,LM_WRAP(_TarRough,repair).r,w);
+    rough=lerp(LM_ROUGH(4,uv).r,LM_ROUGH(4,repair).r,w);
 }
 void lmAsphalt(float2 uv,inout half3 colour,out half rough,out half2 slope){
     // Both scan orientations cover three metres. Rotate the second normal
@@ -257,7 +257,7 @@ bool lmBrickPaver(half3 colour){
 void lmCutStone(float2 metres,half dry,inout half3 colour,out half rough,out half2 slope){
     float2 uv=metres/2.3;
     float2 edge=abs(frac(uv*5.+.5)-.5);
-    half material=LM_WRAP(_MixRough,uv).r;
+    half material=LM_ROUGH(0,uv).r;
     half crystal=LM_WRAP(_MixBase,uv).g-.077;
     half2 relief=LM_WRAP(_MixNormal,uv).rg-.5;
     half clear=smoothstep(.027,.057,min(edge.x,edge.y))*(1.-smoothstep(.649,.79,material));
@@ -332,7 +332,7 @@ void lmSolid(float2 uv,int id,bool vertical,inout half3 colour,out half rough,ou
         float frequency=id==24?1.48:id==25?1.67:id==26?1.12:1.38;
         half paste=LM_WRAP(_Plaster,q).g-.368;
         half grain=LM_WRAP(_Chips,uv*frequency).r-.508;
-        half coat=LM_WRAP(_PlasterRough,q).r-.919;
+        half coat=LM_ROUGH(8,q).r-.919;
         half dry=id==24?.805:id==25?.84:id==26?.595:.716;
         half relief=id==24?.46:id==25?.37:id==26?.23:.315;
         half powderGain=id==24?.66:id==25?.48:id==26?.38:.54;
@@ -367,7 +367,7 @@ void lmSolid(float2 uv,int id,bool vertical,inout half3 colour,out half rough,ou
         float2 q=uv*.5;
         half paste=LM_WRAP(_Plaster,q).g-.368;
         half grain=LM_WRAP(_Chips,uv*.81).r-.508;
-        half coat=LM_WRAP(_PlasterRough,q).r-.919;
+        half coat=LM_ROUGH(8,q).r-.919;
         bool glazed=id==3||id==4||id==12;
         bool brick=id<=2 && vertical;
         half relief=brick?.124:(id==3||id==12)?.107:id==4?.061:(id==5||id==11)?.251:id==6?.174:id==8?.162:.295;

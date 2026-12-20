@@ -26,9 +26,63 @@ public static class CampusBuilder {
         if(!m){m=new Material(sh);AssetDatabase.CreateAsset(m,path);}
         m.shader=sh;EditorUtility.SetDirty(m);return m;
     }
+    // All layers use the original 2048x2048, linear, single-channel BC4 mip
+    // chains. No filter or recompression step. Keep the same indices as LM_ROUGH.
+    static void SurfaceRoughness(Material opaque){
+        const string store=art+"LM_Roughness.asset";
+        string[] layers={"granite_tile_rough_2k","brown_mud_03_rough_2k","leafy_grass_rough_2k","weathered_brown_planks_rough_2k","asphalt_02_rough_2k","concrete_wall_004_rough_2k","pavement_04_rough_2k","rock_face_03_rough_2k","painted_plaster_wall_rough_2k","oak_veneer_01_rough_2k"};
+        Texture2DArray result=AssetDatabase.LoadAssetAtPath<Texture2DArray>(store);
+        if(result==null){
+            result=new Texture2DArray(2048,2048,layers.Length,TextureFormat.BC4,true,true);
+            result.name="LM_Roughness";
+            AssetDatabase.CreateAsset(result,store);
+        }
+        if(result.depth!=layers.Length || result.format!=TextureFormat.BC4 || result.mipmapCount!=12)
+            throw new InvalidDataException("Unexpected packed roughness asset");
+        result.wrapMode=TextureWrapMode.Repeat;
+        result.anisoLevel=8;
+        result.filterMode=FilterMode.Trilinear;
+        long n=0;
+        for(int i=0;i<layers.Length;i++){
+            string path=art+"Relief/"+layers[i]+".jpg";
+            var importer=(TextureImporter)AssetImporter.GetAtPath(path);
+            if(importer==null)throw new FileNotFoundException(path);
+            bool readable=importer.isReadable;
+            try{
+                if(!readable){importer.isReadable=true;importer.SaveAndReimport();}
+                var map=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if(!map || map.format!=TextureFormat.BC4 || map.width!=2048 || map.height!=2048 ||
+                        map.mipmapCount!=result.mipmapCount || importer.sRGBTexture)
+                    throw new InvalidDataException("Incorrect mask format: "+path+" "+map?.format);
+                for(int mip=0;mip<map.mipmapCount;mip++){
+                    var raw=map.GetPixelData<byte>(mip);
+                    result.SetPixelData(raw,mip,i);
+                    n+=raw.Length;
+                }
+            } finally{
+                if(!readable){importer.isReadable=false;importer.SaveAndReimport();}
+            }
+        }
+        result.Apply(false,false);
+        EditorUtility.SetDirty(result);
+        opaque.SetTexture("_LMSatin",result);
+        Debug.Log("ROUGHNESS ARRAY "+layers.Length+" layers, "+n+" original bytes");
+    }
     static void ImportTextures(){
         foreach(string path in Directory.GetFiles(art).Where(p=>p.EndsWith(".hdr")||p.EndsWith(".png")||p.EndsWith(".jpg"))){
             var t=(TextureImporter)AssetImporter.GetAtPath(path);
+            if(path.EndsWith("LM176_Print.png")||path.EndsWith("LM176_Gallery.png")){
+                t.textureType=TextureImporterType.Default;
+                t.sRGBTexture=true;t.mipmapEnabled=true;t.alphaIsTransparency=false;
+                t.mipMapsPreserveCoverage=false;t.npotScale=TextureImporterNPOTScale.None;
+                t.filterMode=FilterMode.Trilinear;t.anisoLevel=12;t.maxTextureSize=4096;
+                t.wrapMode=TextureWrapMode.Clamp;t.textureCompression=TextureImporterCompression.CompressedHQ;
+                var setting=t.GetPlatformTextureSettings("Standalone");
+                setting.overridden=true;setting.format=TextureImporterFormat.BC7;setting.maxTextureSize=4096;
+                t.SetPlatformTextureSettings(setting);
+                if(AssetDatabase.WriteImportSettingsIfDirty(path))AssetDatabase.ImportAsset(path);
+                continue;
+            }
             if(path.EndsWith("LM12_Badge.png")){
                 t.textureCompression=TextureImporterCompression.Uncompressed;t.sRGBTexture=true;t.mipmapEnabled=true;
                 t.mipMapsPreserveCoverage=false;t.npotScale=TextureImporterNPOTScale.None;t.alphaIsTransparency=false;
@@ -58,7 +112,7 @@ public static class CampusBuilder {
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
         PlayerSettings.productName="LuMing";
         PlayerSettings.companyName="Luming Studio";
-        PlayerSettings.bundleVersion="17.5";
+        PlayerSettings.bundleVersion="17.6";
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.defaultScreenWidth=1600;PlayerSettings.defaultScreenHeight=900;
         PlayerSettings.defaultIsNativeResolution=false;PlayerSettings.fullScreenMode=FullScreenMode.Windowed;PlayerSettings.resizableWindow=true;
@@ -77,12 +131,14 @@ public static class CampusBuilder {
         foreach(var p in parents)p.SetParent(root,false);
         var opaque=Make("Surfaces");
         opaque.SetTexture("_LM12Badge",Load<Texture2D>("LM12_Badge.png"));
+        opaque.SetTexture("_LMGallery",Load<Texture2D>("LM176_Gallery.png"));
+        opaque.SetTexture("_LMStudy",Load<Texture2D>("LM176_Print.png"));
         opaque.enableInstancing=true;
         foreach(var item in new[]{("_Street","asphalt_02"),("_Wall","concrete_wall_004"),("_Stone","pavement_04"),("_Wood","Rosewood"),("_Rock","rock_moss_set_01")})
             opaque.SetTexture(item.Item1,Load<Texture2D>(item.Item2+".jpg"));
         foreach(var item in new[]{("_Grass","Meadow"),("_Seats","Seats"),("_Plinth","Plinth"),("_SouthField","SouthPlot"),("_Plaza","Plaza"),("_Pin","Pin"),("_Amber","Amber"),("_Lakeside","Lake"),("_Cement","Concrete")})
             opaque.SetTexture(item.Item1,Load<Texture2D>("LM11_"+item.Item2+".png"));
-        foreach(var pair in new[]{("_MixBase","granite_tile_diff_2k"),("_MixNormal","granite_tile_nor_gl_2k"),("_MixRough","granite_tile_rough_2k"),("_SoilBase","brown_mud_03_diff_2k"),("_SoilNormal","brown_mud_03_nor_gl_2k"),("_SoilRough","brown_mud_03_rough_2k"),("_LeafBedBase","leafy_grass_diff_2k"),("_LeafBedNormal","leafy_grass_nor_gl_2k"),("_LeafBedRough","leafy_grass_rough_2k"),("_GrainBase","weathered_brown_planks_diff_2k"),("_GrainNormal","weathered_brown_planks_nor_gl_2k"),("_GrainRough","weathered_brown_planks_rough_2k"),("_TarNormal","asphalt"),("_TarRough","asphalt_02_rough_2k"),("_MortarNormal","concrete_wall_004_nor_gl_2k"),("_MortarRough","concrete_wall_004_rough_2k"),("_PaveNormal","pavement_04_nor_gl_2k"),("_PaveRough","pavement_04_rough_2k"),("_Cliff","rock_face_03_diff_2k"),("_CliffNormal","rock_face_03_nor_gl_2k"),("_CliffRough","rock_face_03_rough_2k"),("_Plaster","painted_plaster_wall_diff_2k"),("_PlasterNormal","painted_plaster_wall_nor_gl_2k"),("_PlasterRough","painted_plaster_wall_rough_2k")}){
+        foreach(var pair in new[]{("_MixBase","granite_tile_diff_2k"),("_MixNormal","granite_tile_nor_gl_2k"),("_MixRough","granite_tile_rough_2k"),("_SoilBase","brown_mud_03_diff_2k"),("_SoilNormal","brown_mud_03_nor_gl_2k"),("_SoilRough","brown_mud_03_rough_2k"),("_LeafBedBase","leafy_grass_diff_2k"),("_LeafBedNormal","leafy_grass_nor_gl_2k"),("_LeafBedRough","leafy_grass_rough_2k"),("_VeneerBase","oak_veneer_01_diff_2k"),("_VeneerNormal","oak_veneer_01_nor_gl_2k"),("_VeneerRough","oak_veneer_01_rough_2k"),("_GrainBase","weathered_brown_planks_diff_2k"),("_GrainNormal","weathered_brown_planks_nor_gl_2k"),("_GrainRough","weathered_brown_planks_rough_2k"),("_TarNormal","asphalt"),("_TarRough","asphalt_02_rough_2k"),("_MortarNormal","concrete_wall_004_nor_gl_2k"),("_MortarRough","concrete_wall_004_rough_2k"),("_PaveNormal","pavement_04_nor_gl_2k"),("_PaveRough","pavement_04_rough_2k"),("_Cliff","rock_face_03_diff_2k"),("_CliffNormal","rock_face_03_nor_gl_2k"),("_CliffRough","rock_face_03_rough_2k"),("_Plaster","painted_plaster_wall_diff_2k"),("_PlasterNormal","painted_plaster_wall_nor_gl_2k"),("_PlasterRough","painted_plaster_wall_rough_2k")}){
             string path=art+"Relief/"+pair.Item2+".jpg";
             var t=(TextureImporter)AssetImporter.GetAtPath(path);
             t.sRGBTexture=pair.Item2.Contains("_diff");t.mipmapEnabled=true;t.textureCompression=TextureImporterCompression.CompressedHQ;
@@ -91,8 +147,10 @@ public static class CampusBuilder {
             setting.overridden=true;setting.format=pair.Item1.EndsWith("Rough")?TextureImporterFormat.BC4:(t.sRGBTexture?TextureImporterFormat.BC7:TextureImporterFormat.BC5);
             setting.maxTextureSize=2048;t.SetPlatformTextureSettings(setting);
             if(AssetDatabase.WriteImportSettingsIfDirty(path))AssetDatabase.ImportAsset(path);
+            if(pair.Item1.EndsWith("Rough"))continue;
             opaque.SetTexture(pair.Item1,Load<Texture2D>("Relief/"+pair.Item2+".jpg"));
         }
+        SurfaceRoughness(opaque);
         // Teaching courtyard. The colour map alone is sRGB. The normal maps
         // are unflipped OpenGL XY data; the shader reads the two channels raw.
         foreach(var family in new[]{"Weave","Knot"})

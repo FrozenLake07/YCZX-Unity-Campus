@@ -94,8 +94,7 @@ internal static class DistantGround
         Road(true,-274,-609,511,5.65f);
         Road(true,455,-609,511,5.18f);
         Plane(-164.6f,319,83.43f,87.89f,-.846f,lawn);
-        Plane(-114,389,-317.9f,-306.49f,-.916f,walkStone);
-        Plane(-114,389,-315.65f,-309.4f,-.872f,lawn);
+        // The far side of Luming Road and its planting strips are authored in city176.
         Plane(389,406,-291,72,-.864f,lawn);
         Plane(-267,-254,-291,69,-.867f,lawn);
         Commit("Off-site courts and verges",false);
@@ -159,12 +158,19 @@ internal static class DistantGround
                 trees++;
             }
         }
-        Row(false,86,-164,320,6.5f);
-        Row(false,101.4f,-266,451,7.35f);
+        // River verges 86 and 101.4 are shared native trees in river_trees176.
+        // Preserve Random(71803) for later streets. Occupancy before the transfer:
+        // 64 + 67 accepted sites, 7 + 17 early exclusions, 11 occupied.
+        const int riverRowDraws = (64+67)*271 + (7+17)*3 + 11*4;
+        for(int i=0;i<riverRowDraws;i++)rand.NextDouble();
         Row(false,138,-264,451,6.8f);
         Row(false,157,-262,451,8);
-        Row(false,-312.3f,-114,389,6.75f);
-        Row(false,-325,-114,388,8.7f);
+        // These two rows are now instanced native crowns in the campus mesh.
+        // Keep all later streets on the original seed-71803 sequence. The 17.5
+        // rows had 62+49 accepted sites, 10+8 exclusions before occupancy.
+        // Per accepted tree: 4 site draws, 2 stem, 4*(1+21*3) crown, 3*3 lobes.
+        const int southRowDraws = (62+49)*271 + (10+8)*3;
+        for(int i=0;i<southRowDraws;i++)rand.NextDouble();
         Row(false,-391,-106,446,8.5f);
         Row(true,393.4f,-290,85,7.3f);
         Row(true,-260.5f,-288,87,6.8f);

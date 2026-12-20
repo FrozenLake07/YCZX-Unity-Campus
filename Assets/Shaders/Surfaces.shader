@@ -1,30 +1,35 @@
 Shader "Luming/Surfaces" {
 Properties {
+    _VeneerBase ("Desk veneer",2D)="white"{}
+    _VeneerNormal ("Desk OpenGL normal",2D)="gray"{}
+    _LMSatin ("Surface roughness (BC4)",2DArray)=""{}
+    _LMStudy ("Classroom print",2D)="white"{}
     _MixBase ("MixBase",2D)="gray"{}
     _MixNormal ("MixNormal",2D)="gray"{}
-    _MixRough ("MixRough",2D)="gray"{}
+
     _SoilBase ("SoilBase",2D)="gray"{}
     _SoilNormal ("SoilNormal",2D)="gray"{}
-    _SoilRough ("SoilRough",2D)="gray"{}
+
     _LeafBedBase ("LeafBedBase",2D)="gray"{}
     _LeafBedNormal ("LeafBedNormal",2D)="gray"{}
-    _LeafBedRough ("LeafBedRough",2D)="gray"{}
+
     _GrainBase ("GrainBase",2D)="gray"{}
     _GrainNormal ("GrainNormal",2D)="gray"{}
-    _GrainRough ("GrainRough",2D)="gray"{}
+
     _TarNormal ("TarNormal",2D)="gray"{}
-    _TarRough ("TarRough",2D)="gray"{}
+
     _MortarNormal ("MortarNormal",2D)="gray"{}
-    _MortarRough ("MortarRough",2D)="gray"{}
+
     _PaveNormal ("PaveNormal",2D)="gray"{}
-    _PaveRough ("PaveRough",2D)="gray"{}
+
     _Cliff ("Cliff",2D)="gray"{}
     _CliffNormal ("CliffNormal",2D)="gray"{}
-    _CliffRough ("CliffRough",2D)="gray"{}
+
     _Plaster ("Plaster",2D)="gray"{}
     _PlasterNormal ("PlasterNormal",2D)="gray"{}
-    _PlasterRough ("PlasterRough",2D)="gray"{}
+
     _Chips ("Chips",2D)="gray"{}
+    _LMGallery ("馆内图版", 2D)="white"{}
     _LM12Badge ("校徽", 2D)="white"{}
     _Grass ("草坪",2D)="white"{}
     _Plaza ("中轴广场",2D)="white"{}
@@ -63,6 +68,7 @@ SubShader {
   sampler2D _Street, _Stone, _SouthField,_Wood,_Wall,_Rock;
   UNITY_DECLARE_TEX2D(_Grass);
   UNITY_DECLARE_TEX2D(_LM12Badge);
+  UNITY_DECLARE_TEX2D_NOSAMPLER(_LMGallery);
   UNITY_DECLARE_TEX2D_NOSAMPLER(_Plaza);
   UNITY_DECLARE_TEX2D_NOSAMPLER(_Pin);
   UNITY_DECLARE_TEX2D_NOSAMPLER(_LMWeave);
@@ -83,6 +89,10 @@ SubShader {
   #include "Weathering.cginc"
   #include "Facings.cginc"
   #include "Indoor.cginc"
+  #include "Classroom176.cginc"
+  #include "Veneer176.cginc"
+  #include "StudyWing176.cginc"
+  #include "Frontage176.cginc"
   Texture2D _LMDesks;
   struct inputVertex { float4 vertex:POSITION; float3 botanical:NORMAL; float4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
   struct passData {float4 pos:SV_POSITION; float3 ws:TEXCOORD0; float3 relative:TEXCOORD2; half2 finish:TEXCOORD3; float3 botanical:TEXCOORD4; half4 tint:COLOR0; SHADOW_COORDS(1)};
@@ -107,7 +117,7 @@ SubShader {
     o.botanical=0.;
     if(!lmFloweringVisible(v.color.a,_LMSeason))o.pos=0.;
     bool cherry=abs(v.color.a*255.-197.5)<.9 || abs(v.color.a*255.-200.)<.5;
-    if(cherry || abs(v.color.a*255.-199.)<.5 || abs(v.color.a*255.-195.)<.5)o.botanical=mul(v.botanical,(float3x3)unity_WorldToObject);
+    if(cherry || abs(v.color.a*255.-243.5)<.91 || abs(v.color.a*255.-248.)<.5 || abs(v.color.a*255.-199.)<.5 || abs(v.color.a*255.-195.)<.5)o.botanical=mul(v.botanical,(float3x3)unity_WorldToObject);
     if(abs(v.color.a*255.-185.)<.5){
         if(!lmLotusVisible(v.color.b,_LMSeason))o.pos=0.;
         o.botanical=mul(v.botanical,(float3x3)unity_WorldToObject);
@@ -118,7 +128,7 @@ SubShader {
         float hi=floor(q.b*(1./16.));
         float2 tex=(q.rg*16.+float2(hi,q.b-hi*16.))*(1./4095.);
         o.tint=half4(tex,0.,v.color.a);
-    }else if(cherry || abs(v.color.a*255.-187.)<.5 || abs(v.color.a*255.-183.)<.5 || abs(v.color.a*255.-185.)<.5){
+    }else if(lmIsPrint(v.color.a*255.) || abs(v.color.a*255.-191.)<.5 || cherry || abs(v.color.a*255.-187.)<.5 || abs(v.color.a*255.-183.)<.5 || abs(v.color.a*255.-185.)<.5){
         // Cherry, willow, maple and lotus surfaces encode UV in RG and a palette selector in B.
         o.tint=v.color;
         if(abs(v.color.a*255.-185.)<.5 && v.color.b*255.<15.5){
@@ -175,7 +185,7 @@ SubShader {
       else if(an.y<.4 && lmTileWall(k,base))q=uv/lmFacingPitch(k,base);
       else if(k==9||k==32)q=uv*.5;
       else if(k>=37 && k<=40)q=(uv-float2(0.,4.174))/(k==37?float2(.3,.15):k==38?float2(2.4,.6):float2(.54,1.105));
-      else if(k==190)q=base.rg;
+      else if(k==190||k==191||lmIsPrint(k))q=base.rg;
       float2 index=floor(q);
       half odd=step(.5,frac(.5*(index.x+index.y)));
       half3 checker=lerp(half3(.046,.067,.096),half3(.502,.585,.733),odd);
@@ -200,6 +210,12 @@ SubShader {
     float3 n=normalize(cross(ddy(i.relative),ddx(i.relative)));
     half3 v=normalize(-i.relative);
     n=dot(n,v)<0?-n:n;
+    bool moulded=abs(i.tint.a*255.-243.)<.49;
+    bool seat=abs(i.tint.a*255.-244.)<.49;
+    if((moulded||seat||abs(i.tint.a*255.-248.)<.49) && dot(i.botanical,i.botanical)>.1){
+        float3 shell=normalize(i.botanical);
+        n=dot(shell,n)<0.?-shell:shell;
+    }
     float3 an=abs(n);
     bool topPlane=an.y>max(an.x,an.z)+.004;
     bool sidePlane=an.x>an.z+.006;
@@ -209,6 +225,7 @@ SubShader {
     // Only the decals on the eleven trees along the curved walk use this colour.
     // Keep the bark and the permanently whitewashed campus trees independent.
     if(k==194){ b=_LMSeason<.5?b:half3(.653,.648,.594); k=0; }
+    if(seat||moulded)k=17;
     bool vineBlade=k==192;
     if(vineBlade || k==196)k=10;
     if(k==193)k=4;
@@ -268,7 +285,17 @@ SubShader {
     half4 field=daylightGrid(p,n);
     float detail=(_LMQuality>.5?1.-smoothstep(24.,58.,dist):0.);
     half3 indirect=0, courtLight=0;
-    UNITY_BRANCH if(k==190){
+    UNITY_BRANCH if((k>=201 && k<=209)||(k>=216 && k<=225)){
+      lmStudyMaterial(k,p,uv,n,v,l,b,rough,slope,reflectivity,indirect);
+    }else if(k>=245 && k<=252){
+      lmVeneer(k,p,n,v,b,rough,slope,reflectivity,indirect);
+      spec=.102;gloss=63.;
+    }else if((k>=210 && k<=215)||(k>=226 && k<=242)){
+      lmFrontageMaterial(k,p,uv,n,v,l,b,rough,slope,reflectivity,indirect);
+    }else if(k==191){
+      b=UNITY_SAMPLE_TEX2D_SAMPLER(_LMGallery,_LM12Badge,i.tint.rg).rgb;
+      spec=.018;gloss=19.;
+    }else if(k==190){
       // Cyan ring and lettering are from the school header, laid on matte white stock.
       half4 mark=UNITY_SAMPLE_TEX2D(_LM12Badge,i.tint.rg);
       b=lerp(half3(1.,1.,1.),mark.rgb,mark.a)*.907;
@@ -319,7 +346,7 @@ SubShader {
       b=LM_WRAP(_SoilBase,q).rgb*half3(.91,.886,.824);
       b*=clamp(.64+1.6*LM_WRAP(_LeafBedBase,uv*.373).g,.67,1.41);
       slope=(LM_WRAP(_SoilNormal,q).rg-.5)*1.19;
-      rough=.396+.584*LM_WRAP(_SoilRough,q).r;
+      rough=.396+.584*LM_ROUGH(1,q).r;
     }else if(k==1||k==13){
       float2 bend=uv*.407;
       float sway=sin(dot(bend,float2(3.43,1.216)))*sin(dot(bend,float2(-.824,2.67)));
@@ -334,7 +361,7 @@ SubShader {
       float dry=clamp((mottled.r-.202)*1.66,-.186,.205);
       b*=half3(1+dry,1.-.42*dry,1.);
       slope=mul(float2x2(.797,.604,-.604,.797),LM_WRAP(_LeafBedNormal,uLeaf).rg-.5)*1.135;
-      rough=.412+.537*LM_WRAP(_LeafBedRough,uLeaf).r;
+      rough=.412+.537*LM_ROUGH(2,uLeaf).r;
       if(k==13){
         float3 field=tex2D(_SouthField,saturate((p.xz-float2(15,-269))/62.)).rgb;
         b*=lerp(half3(1,1,1),half3(1.253,.872,.699),field.b);
@@ -392,7 +419,7 @@ SubShader {
                      &&floorID>=0.&&floorID<5.&&abs(storey-floorID)<.0025;
       half binder=.171+.39*(LM_WRAP(_Plaster,uv*.5).g-.368);
       half chips=LM_WRAP(_Chips,uv*.54945).r;
-      half patina=LM_WRAP(_MortarRough,uv*.489).r;
+      half patina=LM_ROUGH(5,uv*.489).r;
       slope=(LM_WRAP(_PlasterNormal,uv*.5).rg-.5)*.177;
       rough=.248+.211*patina+.11*(.5-chips);
       reflectivity=.041;
@@ -414,32 +441,32 @@ SubShader {
         half joint=divider16(float2(p.x,depth)+float2(.46,2.455),1.18);
         float toWall=min(5.795-depth,depth+2.469);
         half band=1.-smoothstep(.103,.112,toWall);
-        b*=half3(1.341,1.383,1.427)*cement*contact*(1.-.27*joint);
+        // Preserve the dark, sparse stone inclusions and pale aggregate at grazing angles.
+        half silica=LM_WRAP(_Chips,uv.yx*float2(.71,-.71)+.172).r-.508;
+        half3 stoneTint=half3(.982,.964,.951)+silica*half3(.138,.057,-.056);
+        cement=clamp(.96+(cement-1.)*.87,.31,1.835);
+        b*=stoneTint*half3(1.226,1.263,1.314)*cement*contact*(1.-.242*joint);
         b*=lerp(half3(1.,1.,1.),half3(.476,.511,.518),band);
-        rough=clamp(.202+.175*patina+.038*(chips16-.99)+.061*joint,.215,.447);
+        rough=clamp(.204+.144*patina+.025*(chips16-.99)+.061*joint,.211,.439);
         slope*=.481;
         reflectivity=.048;
+      }else if(n.y>.98 && p.y>3.800 && p.y<3.808 && p.x> -13.727 && p.x<36.24
+              && p.z> -59.494 && p.z< -42.5){
+        // Pale polished terrazzo on the 2F admin concourse. Rose edging is physical.
+        half quartz=aggregate16(uv,chips);
+        half mix16=clamp(1.+(quartz-1.)*1.03+(binder-.171)*.54,.29,1.712);
+        half strip=divider16(p.xz+float2(13.59,42.928),1.38);
+        b*=half3(.998,1.019,1.054)*mix16*(1.-.18*strip);
+        rough=clamp(.186+.112*patina+.034*(quartz-.99)+.038*strip,.187,.37);
+        slope*=.375;
+        reflectivity=.057;
       }else{
         b*=.871+.244*binder+.804*(chips-.507);
       }
       if(an.y>.93&&_LMQuality>.5)indirect+=.011*b.g*half3(1,1.15,1.37);
       spec=.091*contact;gloss=62;
     }else if(k==17){
-      // Rounded desks take only a soft narrow highlight across the top.
-      spec=.118;gloss=46;rough=.363;
-      b*=.927+.073*saturate(n.y);
-      if(b.g>1.43*b.r && b.g>1.65*b.b) b=lerp(b,half3(.152,.269,.086),.585);
-      half hairs=LM_WRAP(_PlasterRough,uv*float2(.89,1.66)).r;
-      half micrograin=LM_WRAP(_Chips,uv*2.94).r-.508;
-      half rubbed=LM_WRAP(_MortarRough,uv*.72).r;
-      b*=.924+.142*hairs+.172*micrograin;
-      if(b.g>1.22*b.r && b.g>1.47*b.b){
-          b=lerp(b,dot(b,half3(.23,.64,.13))*half3(.812,1.032,.789),.42)*.815;
-      }
-      slope=(LM_WRAP(_PlasterNormal,uv*2.01).rg-.5)*.12;
-      rough=clamp(.268+.261*rubbed-.086*hairs+.144*micrograin,.24,.59);
-      float rim=pow(saturate(1.-abs(dot(n,v))),4.);
-      indirect+=half3(.034,.042,.048)*rim*(1.-_LMNight);
+      lmResin(p,uv,n,v,b,rough,slope,spec,gloss,reflectivity,moulded,seat);
     }else if(k==18){
       b*=.848+.273*tex2D(_Wall,uv*.738).g;
       spec=.024;gloss=16;
@@ -495,7 +522,7 @@ SubShader {
           half3 quartz=tex2D(_Stone,stoneUV).rgb;
           half grain=LM_WRAP(_Chips,uv*1.04).r-.508;
           b*=clamp(.624+min(.95,quartz*1.64)+.419*grain,.429,1.234);
-          rough=clamp(.322+.535*LM_WRAP(_PaveRough,stoneUV).r+.26*grain,.543,.91);
+          rough=clamp(.322+.535*LM_ROUGH(6,stoneUV).r+.26*grain,.543,.91);
           slope=(LM_WRAP(_PaveNormal,stoneUV).rg-.5)*1.23;
       }else{
           // Wisteria travertine, granite stair treads, risers and landing
@@ -537,7 +564,7 @@ SubShader {
       b*=lerp(1.,clamp(.53+6.59*grain,.51,1.71),wear);
       float2 scuff=LM_WRAP(_GrainNormal,oak).rg-.5;
       slope+=(k==5?scuff.yx:scuff)*wear*.869;
-      rough=lerp(rough,LM_WRAP(_GrainRough,oak).r,wear);
+      rough=lerp(rough,LM_ROUGH(3,oak).r,wear);
       if(k==179){
           slope=slope.yx*.40;
           rough=clamp(.24+rough*.24,.26,.39);
@@ -546,7 +573,7 @@ SubShader {
       // Mineral grains, varying at two scales. Fade the rough relief by pixel footprint.
       half fine=LM_WRAP(_Chips,uv*.866).r*.193;
       slope=(LM_WRAP(_PlasterNormal,uv*.54).rg-.5)*1.31;
-      rough=.42+LM_WRAP(_PlasterRough,uv*.54).r*.472;
+      rough=.42+LM_ROUGH(8,uv*.54).r*.472;
       b*=.826+.295*LM_WRAP(_Plaster,uv*.54).r;
       half binder=LM_WRAP(_Plaster,uv*.50).g*.466;
       half patch=.18+.19*(valueNoise(uv*float2(.73,.31)+.36)-.5);
@@ -574,7 +601,7 @@ SubShader {
       half softFinish=smoothstep(.1,.45,field.x);
       b*=lerp(.917+min(.141,finish*.153),.731+min(.439,finish*.443),softFinish);
       if(n.y>.921 && p.y<.14)b*=.881+.213*LM_WRAP(_Chips,uv*.79).r;
-      rough=.375+.478*LM_WRAP(_PlasterRough,plaster).r;
+      rough=.375+.478*LM_ROUGH(8,plaster).r;
       slope=(LM_WRAP(_PlasterNormal,plaster).rg-.5)*.775;
       if(an.y<.4 && lmTileWall(k,i.tint.rgb)){
           float2 bevel;
@@ -627,7 +654,7 @@ SubShader {
       b*=.268+min(1.58,chips*3.74);
       b*=lerp(half3(.73,.882,.618),half3(1,1,1),smoothstep(-.32,.31,p.y));
       slope=(LM_WRAP(_CliffNormal,stoneUV).rg-.5)*1.71;
-      rough=clamp(LM_WRAP(_CliffRough,stoneUV).r,.45,.96);
+      rough=clamp(LM_ROUGH(7,stoneUV).r,.45,.96);
     }
     if(solid>0)lmSolid(uv,solid,an.y<.4,b,rough,slope,reflectivity);
     if((k==10 || k==0) && b.g>b.r*1.062 && b.g>b.b*1.79 && p.z< -220.){
@@ -635,13 +662,15 @@ SubShader {
        diffuse=.47+.47*abs(dot(n,l));geom=diffuse;
        indirect+=half3(.017,.031,.004)*(.42+.58*(1.-geom))*(1.-_LMNight);
     }
+    #include "Hedge176.cginc"
+    #include "GateHedge176.cginc"
     // Bonded masonry and water staining around the four recessed basins.
     float2 poolDelta=abs(p.xz-float2(0,-108.765));
     float radius=max(poolDelta.x,poolDelta.y);
     if(radius<11.145 && p.y<.69 && p.y> -1.705 && k!=1 && k!=10 && k!=12){
         float elevation=p.y+1.424;
         half grain=LM_WRAP(_MixBase,uv*.557).r;
-        half variation=LM_WRAP(_MortarRough,uv*float2(.37,.91)).r;
+        half variation=LM_ROUGH(5,uv*float2(.37,.91)).r;
         if(an.y<.20){
             float2 tile=uv*float2(.843,3.)+float2(.18,1.272);
             if(length(poolDelta)<3.62)tile.x=atan2(p.z+108.765,p.x)*3.183099;
@@ -659,7 +688,7 @@ SubShader {
             slope+=(LM_WRAP(_MixNormal,uv*.764).rg-.5)*.548;
             b*=.84+.16*smoothstep(.02,.69,elevation);
         }else if(abs(elevation-1.)<.005){
-            half patina=LM_WRAP(_MixRough,p.xz*.48).r;
+            half patina=LM_ROUGH(0,p.xz*.48).r;
             b*=clamp(.78+.171*patina+.94*grain,.82,1.172);
             slope+=(LM_WRAP(_MixNormal,p.xz*.516).rg-.5)*.37;
             rough=lerp(rough,.29+.263*patina,.58);
@@ -680,7 +709,7 @@ SubShader {
     bool stairs16=(inBlock16||westFlight) && (n.y>.974 || an.y<.065) && k==0 && all(abs(i.tint.rgb-GammaToLinearSpace(half3(166.,94.,86.)/255.))<.003);
     if(redHall||stairs16){
        half flake=aggregate16(uv,LM_WRAP(_Chips,uv*.54945).r);
-       half pat=LM_WRAP(_MortarRough,uv*.5).r;
+       half pat=LM_ROUGH(5,uv*.5).r;
        float rowDist=min(abs(p.z),abs(p.z-42.));
        bool link16=rowDist>5.75;
        // Existing floorjoint / aluminium strips provide the actual grid here.
@@ -723,6 +752,7 @@ SubShader {
     half3 edgeInfo=edgeAtlas(p,n,dist);
     if(_LMTest17==3.)edgeInfo=0.;
     half classroomOcclusion=0., classroomMask=0.;
+    half3 classroomReturn=0.;
     bool insideRoom=abs(p.x)<53.95 && (abs(p.z)<5.69 || abs(p.z-42)<5.69);
     bool sand16=an.y<.43 && i.tint.r>.47 && i.tint.g>.386 && i.tint.b>.245 && i.tint.b<i.tint.r*1.09
                 && (k==9||k==19||k==32||k==0) && p.y>-.49 && p.y<44. && p.z<99. && p.z> -250.;
@@ -739,7 +769,7 @@ SubShader {
             b*=.921+.156*LM_WRAP(_Plaster,uv*1.29).r;
         }
         if(k==8){
-            half oxid=LM_WRAP(_MortarRough,uv*float2(.16,.29)).r;
+            half oxid=LM_ROUGH(5,uv*float2(.16,.29)).r;
             b*=.823+oxid*.204;
             half grit=LM_WRAP(_Chips,uv*1.31).r-.508;
             rough=clamp(rough+(oxid-.768)*.243+edgeInfo.z*.114+grit*.119,.117,.673);
@@ -826,6 +856,7 @@ SubShader {
       ambient*=lerp(1,half3(.88,.827,.74),cabin);
       indirect+=b*half3(1.02,1.,.9)*bounce*cabin*lerp(daylight,.933,_LMLit);
       if(cabin>.1){
+          indirect+=cabin*lmStudyLight(p,n,v,micro,b,k,side,across,row,height,_LMCloud);
           // Diffuse skylight falls off towards the gallery. Desks reflect the high windows.
           float3 wr=reflect(-v,micro);
           float zSide=side*wr.z;
@@ -835,8 +866,8 @@ SubShader {
           float win=smoothstep(.09,.38,zSide)*smoothstep(.89-soft,.89+soft,ht)*(1.-smoothstep(3.1-soft,3.1+soft,ht));
           float sunSide=saturate(side*l.z);
           half offWhite=1.-.46*_LMCloud;
-          half3 scatter=half3(.187,.216,.245)*offWhite*(.37+.63*sunSide);
-          indirect+=cabin*(1.-_LMNight)*scatter*windowLight*(b*(.74+.43*n.z*side)+win*(k==17?.66:k==16?.727:.091));
+          half3 scatter=half3(.222,.249,.284)*offWhite*(.37+.63*sunSide);
+          indirect+=cabin*(1.-_LMNight)*scatter*windowLight*(b*(.74+.43*n.z*side)+win*(k==17?.0:k==16?.727:.091));
           if(k==16 && up>.98){
              float2 lightHit=p.xz+wr.xz*((3.17-height)/max(.08,wr.y));
              float2 span=abs(frac((lightHit-float2(.23,row))*float2(.311,.371)+float2(0,.27))-.5);
@@ -844,15 +875,8 @@ SubShader {
              half lamp=(.003+.036*panel)*smoothstep(.22,.72,wr.y)*(.59+.41*_LMLit);
              indirect+=half3(.94,.989,1.)*lamp*cabin;
           }
-          if(k==17){
-             // Soft luminaires and the long reflection of exterior window light.
-             float3 ceiling=p+wr*(max(.02,3.13-height)/max(.08,wr.y));
-             float strip=abs(frac((ceiling.z-row)*.371+.27)-.5);
-             float segment=abs(frac(ceiling.x*.311)-.5);
-             half lamp=(1.-smoothstep(.02,.162,strip))*(1.-smoothstep(.19,.413,segment));
-             half sheen=(.009+.051*lamp)*smoothstep(.25,.72,wr.y)*(.55+.45*_LMLit);
-             sheen+=.024*pow(1.-saturate(v.y),2.)*(.16+windowLight)*(1.-_LMNight);
-             indirect+=half3(.92,1.,.941)*sheen*up*cabin;
+          if(k==17 && (moulded||seat)){
+              classroomReturn=lmResinLights(p,height,across,row,side,micro,v,rough,win,windowLight,seat)*cabin;
           }
       }
       if(height>.25&&height<3.63&&cabin>.08){
@@ -895,7 +919,7 @@ SubShader {
         b*=1-.43*wet;
         half reflectance=.051+.41*pow(1-saturate(dot(n,v)),3);
         half3 reflected=lerp(hazeTint(),half3(.191,.26,.356)*(1-_LMNight),saturate(v.y));
-        float patch=smoothstep(.20,.79,LM_WRAP(_MortarRough,rip*.23).r+.14*shimmer);
+        float patch=smoothstep(.20,.79,LM_ROUGH(5,rip*.23).r+.14*shimmer);
         rough=lerp(rough,.172+.156*patch,wet);
         indirect+=reflected*reflectance*wet*(.69+.249*patch);
       }
@@ -980,8 +1004,66 @@ SubShader {
     half3 radiance=(b*ambient+indirect)*(1.-lerp(.224,.109,wall16)*contact)
         +(b*diffuse*directShare+shine)*_LightColor0.rgb*sh*(1.-.192*edgeInfo.y);
     radiance*=1.-lerp(.168,.027,wall16)*daylightRatio*max(0.,field.x);
-    radiance*=1.-.67*classroomOcclusion;
-    radiance*=1.-classroomMask*(_LMNight*.271+.095);
+    // Cast bronze strokes catch the sky and the light apron around the gate.
+    if(k==8 && p.x> -22.45 && p.x< -8.62 && p.z> -282.59 && p.z< -282.319 && p.y>.79 && p.y<1.979){
+       half3 rr=reflect(-v,micro);
+       half sheen=.27+.65*smoothstep(-.11,.28,rr.y);
+       half edgeFlash=exp2(-12.7*abs(rr.y-.213));
+       half env=.24+.76*(1.-_LMNight)*(.99-.248*_LMCloud);
+       half fres=pow(1.-saturate(dot(v,micro)),3.);
+       half3 alloy=half3(.907,.684,.331);
+       half weathered=.905+.11*LM_WRAP(_Chips,uv*.828).r;
+       radiance=radiance*.813+env*weathered*alloy*(sheen*.311+.721*edgeFlash+.172*fres);
+    }
+    // Soft return light from the pale paving under the first canteen canopy.
+    UNITY_BRANCH if(abs(p.z-16.73)<5.63 && p.x>234.76 && p.x<239.67 && p.y>-.43 && p.y<4.19){
+        half boundary=1.-smoothstep(4.43,5.63,abs(p.z-16.73));
+        half sunlit=(1.-_LMNight)*(.91-.41*_LMCloud)*(.68+.64*saturate(-l.x));
+        half frontOpening=(.37+.63*max(0.,-n.x))*(1.-.48*sh);
+        half transom=smoothstep(2.66,3.259,p.y);
+        half crest=transom*smoothstep(.02,.32,b.r-b.g);
+        half3 warmth=half3(1.025,.912,.782);
+        half bounce=(sunlit+.068)*boundary*(.34+.78*frontOpening)*(.45+.33*transom+.52*crest);
+        bounce*=1.-.31*contact;
+        radiance+=b*warmth*bounce;
+        if(k==8 || k==6)radiance+=half3(.021,.016,.012)*bounce;
+    }
+    if(k==234){
+        // The frosted cover transmits skylight without changing the opacity of the roof.
+        half upUnder=1.-smoothstep(5.221,5.27,p.y);
+        radiance+=b*half3(.881,.94,1.)*(.215+.732*(1.-_LMNight)*(1.-.44*_LMCloud)+upUnder*.232*_LMNight);
+    }
+    UNITY_BRANCH if(p.y>12.142 && p.y<15.158 && p.x>30.8 && p.x<53. && p.z>-61. && p.z< -38.)
+        radiance=lmReadingRoom(p,n,v,b,k,radiance,rough,contact);
+    radiance*=1.-.815*classroomOcclusion;
+    radiance*=1.-classroomMask*(_LMNight*.215+.126);
+    // Pigmented polyethylene stays saturated in strong reflected daylight.
+    // Keep unpigmented desks grey and leave tube and edge highlights intact.
+    if(classroomMask>.05 && (seat||moulded) && b.g>1.28*b.r && b.g>1.54*b.b){
+       half dayPoly=(1.-_LMNight)*(1.-.35*_LMCloud);
+       half weight=(moulded?.978:.39)*saturate(n.y)*dayPoly;
+       float deskAcross=(p.z-(p.z>35.95?42.:0.))*(p.z>35.95 || (p.x> -18.116 && p.x<15.116)?1.:-1.);
+       half skyStrip=smoothstep(1.65,4.17,deskAcross);
+       half3 pigment=lerp(half3(.741,.926,.403),half3(.888,1.19,.454),skyStrip);
+       radiance*=lerp(half3(1.,1.,1.),pigment,weight);
+    }
+    if(k==249 && classroomMask>.1)
+       radiance*=lerp(half3(1.09,1.09,1.13),half3(1.521,1.791,1.812),1.-_LMNight);
+    radiance+=classroomReturn*(1.-.891*max(classroomOcclusion,contact));
+    if(classroomMask>.025){
+       half low=frac((p.y-(p.z>35.95?1.9:0.)+.023)/3.8)*3.8;
+       if(low<.14 && n.y>.75)radiance*=.798;
+
+       // Illumination falls off towards sawn edges and between adjacent pale steel supports.
+       half waist=1.-smoothstep(.49,.888,frac((p.y+.02-(p.z>20.?1.9:0.))/3.8)*3.8);
+       half density=(1.-.72*max(0.,n.y))*waist*classroomMask;
+       radiance*=1.-.108*density;
+       if(k==17){
+           half under=smoothstep(.2,.82,waist)*(1.-max(0.,n.y));
+           radiance*=1.-.31*under;
+           if(b.g>1.28*b.r && b.g>1.54*b.b)radiance*=half3(.87,1.071,.656);
+       }else if(k==202)radiance*=1.-.155*density;
+    }
     if(abs(p.x)<18.3 && p.y<3.72 && abs(p.z)<6. && sh<.42)
        radiance+=b*half3(.109,.107,.105)*(1.-_LMNight*.47)*(1.-smoothstep(4.7,6.,abs(p.z)));
     if(p.y<6.4 && abs(p.x-42.49)<6. && abs(p.z+229.72)<5.9)
@@ -989,6 +1071,85 @@ SubShader {
     // A localized grey-card test for the A building. Zero during normal play.
     if(_LMTest17==1 && p.z>-9 && p.z<7 && p.x>-56 && p.x<-12 && p.y>.12)
         radiance=.34*(ambient+diffuse*_LightColor0.rgb*sh)*(1.-.18*contact);
+    // Daylight from the north return at the admin foyer. View-dependent
+    // muntin reflections belong only to the thin acrylic and brushed steel.
+    UNITY_BRANCH if(p.y>3.79 && p.y<7.79 && p.x> -21.12 && p.x<33.09 && p.z> -54.54 && p.z< -42.77){
+        half sky=(1.-_LMNight)*(1.-.285*_LMCloud);
+        half lateral=smoothstep(-50.52,-47.20,p.z);
+        half facade=1.-smoothstep(.19,.94,abs(p.x+13.674));
+        half ret=facade*smoothstep(.64,.94,n.x);
+        half fill=.349*ret*lateral*lateral+.041*ret;
+        half stone=smoothstep(27.84,29.58,p.x)*(1.-smoothstep(29.61,30.053,p.x))*smoothstep(-50.8,-49.5,p.z);
+        half hallFade=(1.-smoothstep(29.581,30.296,p.x))*smoothstep(-54.52,-54.026,p.z)
+           *(1.-smoothstep(14.54,14.985,p.x)*(1.-smoothstep(-50.868,-50.571,p.z)));
+        half wash=(.207+.074*sky)*stone;
+        half desk=(1.-smoothstep(1.40,5.60,abs(p.x+13.61)))*saturate(.37+.63*n.y);
+        half glaze=(k==16||k==210)&&n.y>.98&&p.y<3.81?1.:0.;
+        half hue=facade*glaze*(.286+.33*lateral);
+        radiance+=b*(half3(.985,1.,1.025)*(sky*(fill+.064*desk)+.228*glaze+.26*hue)
+          +half3(1.,.885,.707)*wash)*(1.-.355*contact)*hallFade;
+        if(abs(p.x+13.674)<.048 && p.z> -50.30 && p.z< -47.20 && p.y<6.19 && n.x>.69 && (k==8||k==17)){
+            half3 rebound=reflect(-v,n);
+            float2 at=p.xy+rebound.xy*((-42.72-p.z)/max(.025,rebound.z));
+            half pane176=smoothstep(-13.37,-13.14,at.x)*(1.-smoothstep(-7.2,-6.97,at.x))
+                *smoothstep(4.33,4.59,at.y)*(1.-smoothstep(7.,7.28,at.y));
+            half louvre=1.-smoothstep(.316,.475,abs(frac((at.x+13.37)/.798)-.5))*.828;
+            half flash=pane176*louvre*smoothstep(.18,.74,rebound.z)*sky;
+            radiance+=half3(.86,.976,1.046)*(.012+.082*flash)+b*(sky*.165+.08);
+        }
+        half side=ret*(1.-smoothstep(-50.05,-47.99,p.z))*(1.-.5*_LMNight);
+        radiance*=1.-half3(.37,.395,.372)*side;
+    }
+    // Reflected sky from the south reaches the open aisle, two end
+    // windows, the soffit and the pale secondary beams behind the shafts.
+    UNITY_BRANCH if(p.y>3.79 && p.y<7.814 && abs(p.x-.396)<14.852 && p.z> -59.628 && p.z< -53.70){
+        half roof=smoothstep(7.32,7.57,p.y)*saturate(.43-.62*n.y);
+        half endPane=smoothstep(12.27,13.79,abs(p.x-.396))*(.29+.71*abs(n.x));
+        half south=smoothstep(-59.628,-59.195,p.z)*(1.-smoothstep(-54.605,-53.70,p.z));
+        half airLight=(1.-_LMNight)*(1.-.29*_LMCloud);
+        half bounceRoof=(.057+.40*roof+.386*endPane+.113*max(0.,n.y));
+        radiance+=b*half3(.938,1.002,1.099)*bounceRoof*south*(.18+.82*airLight)*(1.-.506*contact);
+    }
+    // Track heads wash the walls. The suspended circular fixture falls
+    // off above the cabinets. Use the actual 45-degree boundary so that
+    // neither exhibits nor warm light continue into the reading hall.
+    UNITY_BRANCH if(p.y>3.807 && p.y<7.36 && p.x>14.859 && p.x<35.925 &&
+                  p.z> -59.305 && p.z< -42.925 && p.x-p.z<83.846 && (p.x>29.786||p.z< -50.872)){
+        float2 delta=p.xz-float2(23.842,-53.064);
+        float radius=length(delta);
+        half roundWall=(1.-smoothstep(.35,.82,abs(radius-4.56)))*(1.-smoothstep(-1.86,-.46,delta.y));
+        half high=smoothstep(4.68,6.87,p.y);
+        half cove=roundWall*(.186+.442*high);
+        half floorGrazing=1.-smoothstep(.13,.57,abs(p.y-3.818));
+        half ledge=smoothstep(6.54,7.09,p.y);
+        half east=smoothstep(29.415,30.45,p.x);
+        half caseWall=(1.-smoothstep(.24,1.41,abs(p.z+50.983)))*(1.-east);
+        half exhibit=max(caseWall,max(1.-smoothstep(.12,.95,min(abs(p.z+43.12),abs(p.z+59.06))),
+                                     1.-smoothstep(.1,.92,min(abs(p.x-15.11),abs(p.x-35.67)))));
+        float s=abs(n.x)>.71?p.z:p.x;
+        half beam=abs(frac((s-20.051)/.868+.5)-.5);
+        half foot=1.-smoothstep(.08,.84,abs(p.y-5.982));
+        half pool=1.-smoothstep(.02,.54,beam*(.72+.39*high));
+        half cone=exhibit*(.13+.16*foot+.43*pool*foot+.091*pool);
+        half disc=1.-smoothstep(.41,3.82,length(p.xz-float2(23.85,-54.221)));
+        half fill=.176+.163*disc+.104*ledge+.113*floorGrazing;
+        half room=(1.-.175*_LMNight)*(1.-.67*contact);
+        half3 warm=half3(1.115,.883,.623)*(cove+cone)+half3(1.101,.968,.789)*fill;
+        half glint=(k==17||k==8||k==191)?.065:.018;
+        float3 toLamp=normalize(float3(23.85,6.70,-54.221)-p);
+        half3 shine=reflect(-v,n);
+        half hot=smoothstep(.843,.997,dot(shine,toLamp))*disc*glint;
+        radiance+=room*(b*warm+half3(1.,.921,.793)*hot);
+        if(k==210 && n.y>.98 && abs(p.y-3.818)<.0019){
+            // Reflection of the circular diffuser, broadened by the honed
+            // finish. No outdoor highlights projected through this room.
+            float2 reflected=p.xz+shine.xz*(2.873/max(.065,shine.y));
+            half d=length(reflected-float2(23.85,-54.221));
+            half discLight=1.-smoothstep(.11,1.50,d);
+            half halo=1.-smoothstep(.04,.66,abs(d-2.492));
+            radiance+=half3(1.,.939,.797)*(.122*discLight+.023*halo)*room;
+        }
+    }
     // Interior light from the hall's two banks of diffusers and side glazing.
     if(p.x>78.99 && p.x<131.01 && p.z>-215.42 && p.z<-164.69 && p.y>.126 && p.y<15.8){
         // A 20mm boundary and 3mm half-court stripe on the six blue tabletops.

@@ -37,12 +37,13 @@ public class Guide : MonoBehaviour
     float start, opened;
     bool visible, entered;
     UI.Text pageLabel;
-    const int PageSize=12;
+    public const int PageSize=12;
+    public int PageCount => (walk.Locations.Length+PageSize-1)/PageSize;
     int pageIndex;
     public int PageIndex => pageIndex;
     public void NextPage()
     {
-        pageIndex=(pageIndex+1)%((walk.Locations.Length+PageSize-1)/PageSize);
+        pageIndex=(pageIndex+1)%PageCount;
         Refresh();
     }
     int displayed = -1;
@@ -282,6 +283,9 @@ public class Guide : MonoBehaviour
             case "高一一班": return "A510";
             case "高二一班": return "B311";
             case "高三一班": return "B511";
+            case "高一（17）班": return "A402";
+            case "高一（15）班": return "A404";
+            case "高三（15）班": return "B405";
             case "灰桌教室": return "A305";
             case "教师办公室": return "B507";
               case "A 楼教师办公室": return "A507";
@@ -311,8 +315,8 @@ public class Guide : MonoBehaviour
     void Refresh()
     {
         displayed=State();
-        string set=pageIndex==0?"校园漫游":pageIndex==1?"楼内与连廊":pageIndex==2?"园林与场馆":"行政楼与教学区";
-        pageLabel.text=set+"     "+(pageIndex+1)+" / 4     下一页  F4";
+        string set=pageIndex==0?"校园漫游":pageIndex==1?"楼内与连廊":pageIndex==2?"园林与场馆":pageIndex==3?"行政楼与教学区":pageIndex==4?"校界与课堂":"阅览与庭院";
+        pageLabel.text=set+"     "+(pageIndex+1)+" / "+PageCount+"     下一页  F4";
         for(int i=0;i<stops.Length;i++)
         {
             stops[i].gameObject.SetActive(i/PageSize==pageIndex);

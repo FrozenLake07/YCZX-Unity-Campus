@@ -1,0 +1,21 @@
+{
+  "name": "luming-campus",
+  "version": "17.6.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "node app/bundle.cjs",
+    "prepare-assets": "node resources.cjs",
+    "dev": "node preview.cjs",
+    "test": "node app/tests/flock.cjs && node webdata/entrance-test.mjs site/data && node webdata/midstair-test.mjs site/data"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

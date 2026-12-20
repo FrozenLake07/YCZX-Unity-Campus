@@ -116,6 +116,34 @@ SubShader {
     float sun=saturate(dot(r,_Solar));
     float glint=(pow(sun,760)*1.42+.068*pow(sun,81))*
                 _LMOrb*(1.-.95*_LMCloud)*clearSky*lerp(.24,1.,front);
+    UNITY_BRANCH if(abs(p.z-16.73)<4.37 && p.x>238.98 && p.x<239.41 && p.y<3.88 && p.y>.023){
+        bool curtain=p.x<239.226 && p.y<2.853;
+        half daily=(1.-_LMNight)*(1.-.27*_LMCloud);
+        half skyPanel=smoothstep(2.813,3.291,p.y);
+        half angle=saturate(abs(n.z)*3.1+.42*view);
+        half3 sill=lerp(half3(.327,.286,.227),half3(.729,.664,.541),skyPanel);
+        half3 bounce=sill*(.79+.27*saturate(-r.y))*(.068+daily);
+        half striation=.5+.5*sin((p.z-16.73)*42.648+sin(p.y*3.68+p.z*.61)*1.97);
+        half rippled=curtain?saturate(.17+.61*angle+.36*striation*angle):.052;
+        half coating=curtain?lerp(.165,.368,rippled):lerp(.108,.224,skyPanel);
+        reflection=lerp(coating,.816,f);
+        alpha=lerp(1.-(1.-reflection)*.959,.77,f);
+        reflected=(env*.259+bounce*lerp(.62,1.47,skyPanel))*(1.+rippled*.516)*reflection;
+        scatter+=rippled*.021*daily;
+    }
+    if(p.y>12.16 && p.y<15.01 && p.x>31. && p.x<54.){
+        float2 d=p.xz-float2(40.0837814,-49.1399928);
+        float2 u=float2(d.x-d.y,d.x+d.y)*.70710678;
+        bool endWindow=u.y>10.093 && u.y<10.149 && u.x> -3.25 && u.x<7.24;
+        bool screen=u.x>4.117 && u.x<4.236 && u.y>5.27 && u.y<8.81;
+        bool upper=u.x> -3.47 && u.x< -3.4 && u.y> -4.692 && u.y< -2.393;
+        if(endWindow||screen||upper){
+            reflection=lerp(screen?.192:.064,.799,f);
+            alpha=lerp(screen?.457:.135,.847,f);
+            reflected=env*reflection*(screen?.311:.683);
+            scatter=(screen?half3(.011,.024,.034):half3(.004,.013,.016))*(1.-.76*_LMNight);
+        }
+    }
     reflected+=glint*lerp(half3(1,.89,.716),half3(.028,.042,.068),_LMNight);
     // Explicit inspection only. Output unit weights before film and aerial perspective.
     if(_LMTest17==7.)return half4(reflection,1.-alpha,max(0.,alpha-reflection),1.);

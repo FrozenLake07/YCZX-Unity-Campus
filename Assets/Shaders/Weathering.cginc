@@ -17,7 +17,7 @@ void concreteDetail(float2 uv,inout half3 albedo,inout half2 slope,inout half ro
     half joint=lineCoverage.x+lineCoverage.y-lineCoverage.x*lineCoverage.y;
     half3 sand=LM_WRAP(_Cement,uv/6.713).rgb;
     half grit=LM_WRAP(_Chips,uv*.793).r-.508;
-    half binder=LM_WRAP(_MortarRough,uv*.5).r-.768;
+    half binder=LM_ROUGH(5,uv*.5).r-.768;
     half masonry=LM_WRAP(_Plaster,uv*.5).g-.368;
     albedo=lerp(albedo,sand*1.45,.55);
     albedo*=.961+tone*.064+.27*masonry+.623*grit;

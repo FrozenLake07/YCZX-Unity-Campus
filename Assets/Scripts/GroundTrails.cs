@@ -48,6 +48,15 @@ public static class GroundTrails
         "球场北路 · 石球间至台阶",
         "主场二层 · 东侧前排跨座区",
         "主场二层 · 南端门内通行",
+        "南门 · 石球和折闸之间",
+        "南门 · 城市街砖与前坪",
+        "西门 · 从校外步道直入",
+        "西南角 · 绕过墙脚沿车位北行",
+        "西侧 · 经门前坡口到沿河北端",
+        "沿街 · 东南转角",
+        "第一食堂 · 门前走道",
+        "四层 · 行政楼连通研修区",
+        "阅览 · 弧桌至靠窗玻璃门",
     };
 
     public static readonly Vector3[][] Paths = {
@@ -633,6 +642,15 @@ public static class GroundTrails
             new Vector3(111.54f, 4.174f, -209.66f),
             new Vector3(111.54f, 4.174f, -204.09f),
         },
+        new Vector3[]{new Vector3(0f,-0.535f,-301.22f),new Vector3(0f,-0.535f,-297.5f),new Vector3(0f,-0.422f,-292.5f),new Vector3(0f,-0.42f,-289f),new Vector3(0f,-0.42f,-272.8f)},
+        new Vector3[]{new Vector3(-32.71f,-0.422f,-295.13f),new Vector3(-14f,-0.422f,-295.13f),new Vector3(0f,-0.488f,-295.13f),new Vector3(14f,-0.422f,-295.13f),new Vector3(38.4f,-0.422f,-295.13f)},
+        new Vector3[]{new Vector3(-171.3f,-0.439f,-156.08f),new Vector3(-165f,-0.42f,-156.08f),new Vector3(-151.8f,-0.42f,-156.08f),new Vector3(-146f,-0.405f,-155.7f)},
+        new Vector3[]{new Vector3(-19.32f,-0.422f,-295f),new Vector3(-166f,-0.422f,-295f),new Vector3(-166f,-0.403f,-292.5f),new Vector3(-166f,-0.403f,-163f),new Vector3(-166f,-0.42f,-155.53f)},
+        new Vector3[]{new Vector3(-165.28f,-0.403f,-172f),new Vector3(-165.28f,-0.42f,-161.9f),new Vector3(-165.28f,-0.42f,-147.1f),new Vector3(-165.28f,-0.403f,-145.5f),new Vector3(-165.28f,-0.403f,67.5f)},
+        new Vector3[]{new Vector3(292f,-0.422f,-295f),new Vector3(319.25f,-0.422f,-295f),new Vector3(319.25f,-0.38f,-262f)},
+        new Vector3[]{new Vector3(235.1f,-0.409f,12.68f),new Vector3(235.1f,-0.409f,20.67f)},
+        new Vector3[]{new Vector3(23.61f,12.144f,-49.337f),new Vector3(31.28f,12.144f,-49.32f),new Vector3(34.3647f,12.164f,-48.5404f),new Vector3(36.4068f,12.164f,-50.5825f)},
+        new Vector3[]{new Vector3(36.4068f,12.164f,-50.5825f),new Vector3(35.8977f,12.164f,-51.0916f),new Vector3(38.9312f,12.164f,-54.1251f),new Vector3(46.9639f,12.164f,-46.0924f),new Vector3(49.057f,12.164f,-48.1854f),new Vector3(39.4686f,12.164f,-57.7738f)},
     };
 }
 #endif

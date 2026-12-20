@@ -10,7 +10,7 @@ public sealed class Walk : MonoBehaviour {
     public Light key;
     public Texture azure, evening, afterglow;
     public AudioClip breeze, splash, steps;
-    public readonly string[] Locations={"鹿鸣湖畔","宣德亭","西校门","行政楼","图文中心","A 楼三号梯","高一一班","高二一班","高三一班","羽毛球馆","篮球场与跑道","公寓与食堂","A 楼架空厅","B 楼西梯","二层弧廊","阶梯教室","灰桌教室","教师办公室","主楼二层平台","玻璃梯厅","北侧外梯","实验楼","实验室","图书馆阅读区","南门题石","南园草坪","镜池与广场","紫藤长廊","湖东栈桥","钟楼天桥","艺术中心","宿舍 D 楼","两馆小径","羽馆东侧","看台上平台","田径场","大平台四跨","大数据中心","平台玻璃隔断","校史馆门前","行政楼东梯","东梯首层","连廊玻璃门","学生自我管理发展中心","露天连廊","A 楼教师办公室","B 楼西梯转角","B 楼西梯半层"};
+    public readonly string[] Locations={"鹿鸣湖畔","宣德亭","西校门","行政楼","图文中心","A 楼三号梯","高一一班","高二一班","高三一班","羽毛球馆","篮球场与跑道","公寓与食堂","A 楼架空厅","B 楼西梯","二层弧廊","阶梯教室","灰桌教室","教师办公室","主楼二层平台","玻璃梯厅","北侧外梯","实验楼","实验室","图书馆阅读区","南门题石","南园草坪","镜池与广场","紫藤长廊","湖东栈桥","钟楼天桥","艺术中心","宿舍 D 楼","两馆小径","羽馆东侧","看台上平台","田径场","大平台四跨","大数据中心","平台东侧玻璃门","校史馆门前","行政楼东梯","东梯首层","外梯与连廊双门","学生自我管理发展中心","露天连廊","A 楼教师办公室","B 楼西梯转角","B 楼西梯半层","南门外","南门值班室","校名墙","南侧围墙","校外转角","解放南路步道","西门外","东侧人行道","第一食堂门前","高一（17）班","高一（15）班","高三（15）班","弧形阅览区","研修展墙","阅览区窗边","图文中心石书","方砖门廊","馆内长桌","中轴铜鼎","宣德亭景墙","林荫道","庭院浮雕","路旁停车区","沿街常青篱"};
     public int Index {get;private set;}
     public int Quality {get;private set;}
     public CampusClimate Climate {get;private set;}
@@ -29,7 +29,7 @@ public sealed class Walk : MonoBehaviour {
     public bool Muted {get;private set;}
     public bool Paused {get;private set;}
     public static readonly Vector3[] Spawn={
-        new Vector3(24.062f,0.568f,-191.21f), // 鹿鸣湖畔
+        new Vector3(24.062f,0.568f,-188.34f), // 鹿鸣湖畔
         new Vector3(42.5f,-0.105f,-236.68f), // 宣德亭
         new Vector3(-149.35f,-0.403f,-155.24f), // 西校门
         new Vector3(-2.568f,-0.424f,-93.541f), // 行政楼
@@ -59,27 +59,51 @@ public sealed class Walk : MonoBehaviour {
         new Vector3(107.11f,-0.295f,20.07f), // 紫藤长廊
         new Vector3(57.416f,-0.119f,-231.466f), // 湖东栈桥
         new Vector3(68.945f,4.204f,-143.448f), // 钟楼天桥
-        new Vector3(-96.475f,3.042f,-202.429f), // 艺术中心
+        new Vector3(-22.05f,-0.4775f,-213.39f), // 艺术中心东侧 · 南门主路
         new Vector3(257.42f,-0.423f,-48.18f), // 宿舍 D 楼
         new Vector3(132.277f,-0.386f,-105.129f), // 两馆小径
         new Vector3(131.659f,-0.398f,-145.354f), // 羽馆东侧
         new Vector3(131.72f,4.176f,-131.56f), // 看台上平台
         new Vector3(178.385f,-0.387f,-163.39f), // 田径场
         new Vector3(-1.15f,3.804f,-59.56f), // 大平台四跨
-        new Vector3(-13.14f,3.804f,-48.73f), // 大数据中心
-        new Vector3(12.96f,3.804f,-50.04f), // 平台玻璃隔断
-        new Vector3(25.66f,3.804f,-46.47f), // 校史馆门前
+        new Vector3(-10.67f,3.804f,-51.013f), // 大数据中心
+        new Vector3(10.016f,3.804f,-49.375f), // 平台东侧玻璃门
+        new Vector3(7.2f,3.804f,-57.44f), // 校史馆门前
         new Vector3(25.674f,3.804f,-49.82f), // 行政楼东梯
         new Vector3(25.69f,-0.403f,-49.46f), // 东梯首层
-        new Vector3(17.32f,3.804f,-47.97f), // 连廊玻璃门
+        new Vector3(12.998f,3.804f,-46.871f), // 外梯与连廊双门
         new Vector3(16.65f,3.804f,-42.18f), // 学生自我管理发展中心
         new Vector3(17.79f,7.6f,-21.25f), // 露天连廊
         new Vector3(14.22f,15.194f,-1.7f), // A 楼教师办公室
         new Vector3(-58.206f,5.7f,42.97675f), // B 楼西梯转角
         new Vector3(-62.634f,7.6f,45.95925f), // B 楼西梯半层
+        new Vector3(-9.3f,-0.42f,-295.35f), // 南门外
+        new Vector3(1.15f,-0.42f,-286.65f), // 南门值班室
+        new Vector3(-24.64f,-0.422f,-295.63f), // 校名墙
+        new Vector3(-56.15f,-0.422f,-294.88f), // 南侧围墙
+        new Vector3(-166f,-0.422f,-295.06f), // 校外转角
+        new Vector3(-165.07f,-0.403f,-209.6f), // 解放南路步道
+        new Vector3(-166.334f,-0.421f,-156.09f), // 西门外
+        new Vector3(319.6f,-0.379f,-270.3f), // 东侧人行道
+        new Vector3(232.7f,-0.413f,16.54f), // 第一食堂门前
+        new Vector3(-40.941f,11.398f,1.235f), // 高一（17）班
+        new Vector3(-16.808f,11.398f,-1.5f), // 高一（15）班
+        new Vector3(-8.793f,13.296f,40.38f), // 高三（15）班
+        new Vector3(36.4436f,12.164f,-50.6235f), // 弧形阅览区
+        new Vector3(45.6685f,12.164f,-50.5528f), // 研修展墙
+        new Vector3(46.2073f,12.164f,-45.3358f), // 阅览区窗边
+        new Vector3(77.7717f,-0.431f,-69.029f), // 图文中心石书
+        new Vector3(71.69f,-0.409f,-72.429f), // 方砖门廊
+        new Vector3(58.06f,-0.404f,-66.1f), // 馆内长桌
+        new Vector3(0f,-0.42f,-145.5f), // 中轴铜鼎
+        new Vector3(20f,-0.2516f,-232.4f), // 宣德亭景墙
+        new Vector3(-4.82f,-0.42f,-154.92f), // 林荫道
+        new Vector3(-1.493f,0.00049f,17f), // 庭院浮雕
+        new Vector3(-166.3f,-0.4035f,-229f), // 路旁停车区
+        new Vector3(80f,-0.422f,-294.7f), // 沿街常青篱
     };
-    static readonly float[] Yaws={80f,0f,89f,357.944f,23.655f,0f,110.45f,303.367f,54.512f,135f,171f,86.463f,85.561f,79.655f,292.965f,289.825f,53.716f,270.09f,75.671f,168f,182.254f,266.399f,290.21f,6.487f,2.093f,252.977f,0.002f,95.956f,286.712f,222.549f,180f,138.428f,179.01f,164.864f,0f,232.02f,12.9f,-76.5f,52.1f,90f,0f,-0.2f,0.8f,62.6f,-178.8f,-51.8f,-90f,90f};
-    static readonly float[] Pitch={8f,-14f,-3f,-16.614f,0.04f,0f,1.033f,1.959f,1.657f,-6f,-3f,0.432f,0.401f,-0.302f,2.981f,0.557f,1.304f,4.0f,0.779f,-16f,-2.693f,0.219f,4.11f,0.64f,1.194f,1.681f,2.861f,9.279f,-0.268f,-1.487f,-1.51f,-13.46f,-3.014f,-13.665f,26f,-6f,-0.7f,-2.8f,-0.9f,-2.6f,-3.8f,-3.2f,-0.1f,-5.3f,-1.7f,6.7f,-5.7f,-6.0f};
+    static readonly float[] Yaws={93.0f,0f,89f,357.944f,23.655f,0f,110.45f,303.367f,54.512f,135f,171f,86.463f,85.561f,79.655f,292.965f,289.825f,53.716f,270.09f,75.671f,168f,182.254f,266.399f,290.21f,6.487f,2.093f,252.977f,0.002f,278.4f,286.712f,222.549f,304f,138.428f,179.01f,164.864f,0f,232.02f,12.9f,-66.58f,58.2f,85f,0f,-0.2f,0.3f,62.6f,-178.8f,-51.8f,-90f,90f,34.25f,-45f,22f,78f,18f,-12f,88f,-8f,89f,114f,65f,62.6f,74.275f,129.6f,-112f,-41.3f,-4.28f,9.6f,180f,79.2f,-90.92f,0f,-33f,-82f};
+    static readonly float[] Pitch={8.7f,-14f,-3f,-16.614f,0.04f,0f,1.033f,1.959f,1.657f,-6f,-3f,0.432f,0.401f,-0.302f,2.981f,0.557f,1.304f,4.0f,0.779f,-16f,-2.693f,0.219f,4.11f,0.64f,1.194f,1.681f,2.861f,-9.8f,-0.268f,-1.487f,-24.6f,-13.46f,-3.014f,-13.665f,26f,-6f,-0.7f,-6.3f,-0.9f,-2.6f,-3.8f,-3.2f,-0.1f,-5.3f,-1.7f,6.7f,-5.7f,-6.0f,-5.3f,-2f,-4f,1f,4.3f,4f,-4f,2f,-7f,4f,5f,4f,8.1f,1.8f,7.35f,5.33f,-1f,19.2f,-1.26f,5.7f,-5.39f,2.2f,19.4f,3.2f};
     CharacterController cc;
     Guide guide;
     Text meter;
@@ -123,13 +147,50 @@ public sealed class Walk : MonoBehaviour {
         if(Automated)gameObject.AddComponent<CampusQA>();
 #endif
     }
+    // Null graphics cannot instantiate the clock or grass shaders. Check
+    // the actual embedded anchor and grass records in this mode instead.
+    static bool VerifySceneRecords(){
+        var clocks=Resources.Load<TextAsset>("LMClocks");
+        var grass=Resources.Load<TextAsset>("LMMeadow");
+        if(!clocks||!grass||!Resources.Load<Shader>("RoomClock"))return false;
+        using(var stream=new System.IO.MemoryStream(clocks.bytes,false))
+        using(var r=new System.IO.BinaryReader(stream)){
+            if(stream.Length!=8+87*52||r.ReadUInt32()!=0x3144454cu||r.ReadInt32()!=87)return false;
+            var rooms=new System.Collections.Generic.HashSet<int>();
+            for(int j=0;j<87;++j){
+                int id=r.ReadInt32();
+                if(!rooms.Add(id)||(uint)((id&255)-'A')>1)return false;
+                for(int v=0;v<12;++v){float x=r.ReadSingle();if(float.IsNaN(x)||float.IsInfinity(x))return false;}
+            }
+        }
+        using(var stream=new System.IO.MemoryStream(grass.bytes,false))
+        using(var r=new System.IO.BinaryReader(stream)){
+            if(stream.Length<12||r.ReadUInt32()!=0x31315247u)return false;
+            int count=r.ReadInt32(),total=r.ReadInt32(),remaining=total;
+            if(count<1||count>32||total<1||total>1200000)return false;
+            for(int i=0;i<count;++i){
+                if(stream.Length-stream.Position<12)return false;
+                int n=r.ReadInt32(),t=r.ReadInt32(),copies=r.ReadInt32();
+                if(n<1||n>=65536||t<1||t>250000||copies<0||copies>remaining)return false;
+                stream.Position+=20L*n+6L*t+48L*copies;
+                remaining-=copies;
+            }
+            if(remaining!=0||stream.Position!=stream.Length)return false;
+            Debug.Log($"LUMING RECORDS rooms=87 plants={total}");
+        }
+        return true;
+    }
     System.Collections.IEnumerator VerifyStartup(){
-        var frame=new WaitForEndOfFrame();
-        foreach(int j in new[]{0,6,8,15,19,22,23,25,32}){
+        var frame=Application.isBatchMode ? null : new WaitForEndOfFrame();
+        bool offline=Application.isBatchMode && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null;
+        bool records=offline&&VerifySceneRecords();
+        foreach(int j in new[]{0,6,8,15,19,22,23,25,32,36,37,38,39,42,57,58,59}){
             JumpTo(j);
             for(int t=0;t<14;t++){cc.Move(Vector3.down*.025f);yield return frame;}
-            bool ready=cc.isGrounded&&eye.isActiveAndEnabled&&GetComponent<RoomBoards>().Count==87&&GetComponent<RoomClocks>().Count==87&&GetComponent<Meadow>().Total>0;
-            Debug.Log($"LUMING START {j} {ready} LED={GetComponent<RoomClocks>().Count} FLOCK={FindObjectsOfType<Swan>().Length}");
+            bool graphics=offline?records:GetComponent<RoomClocks>().Count==87&&GetComponent<Meadow>().Total>0;
+            bool ready=cc.isGrounded&&eye.isActiveAndEnabled&&GetComponent<RoomBoards>().Count==87&&graphics;
+            string led=offline?"records":GetComponent<RoomClocks>().Count.ToString();
+            Debug.Log($"LUMING START {j} {ready} LED={led} FLOCK={FindObjectsOfType<Swan>().Length}");
             if(!ready){Application.Quit(2);yield break;}
         }
         Debug.Log("LUMING START OK");
@@ -310,7 +371,7 @@ public sealed class Walk : MonoBehaviour {
         var rt=meter.rectTransform;rt.anchorMin=rt.anchorMax=rt.pivot=Vector2.one;rt.sizeDelta=new Vector2(260,40);rt.anchoredPosition=new Vector2(-20,-8);
         meter.gameObject.AddComponent<Shadow>();meter.raycastTarget=false;meter.enabled=false;
     }
-    void OnDestroy(){Time.timeScale=1;AudioListener.pause=false;Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
+    void OnDestroy(){Time.timeScale=1;AudioListener.pause=false;if(!Automated&&!Application.isBatchMode){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}}
 }
 
 

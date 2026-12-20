@@ -50,13 +50,13 @@ bool stairCrown(float2 root){
 }
 // x: lateral shift. y,z: derivatives with respect to height and northing.
 float3 westBend(float2 root,float3 p){
-    if(p.y<=6.2 || root.x< -116. || root.x> -42. || !westRow(root))return 0.;
+    if(p.y<=6.2 || root.x< -116. || root.x> -24. || !westRow(root))return 0.;
     float x=root.x;
     float d=root.y> -155.?-1.:1.;
     float a=d<0.?(x< -108.?0.:x< -102.?1.65:x< -94.?2.75:x< -86.?2.68:
-                   x< -79.?1.12:x< -55.?1.:x< -47.?.56:.19):
-                 (x< -100.?1.87:x< -79.?2.25:x< -71.?1.50:x< -64.?.91:
-                   x< -57.?1.28:x< -49.?.79:.47);
+                   x< -79.?2.12:x< -55.?2.29:x< -47.?2.06:x< -42.?1.42:x< -31.?.79:.21):
+                 (x< -100.?1.87:x< -79.?2.25:x< -57.?2.37:x< -49.?1.82:
+                   x< -42.?2.69:1.93);
     float2 span=x< -79.?float2(1.94,3.70):float2(2.95,4.90);
     float2 t=saturate((float2(p.y,d*(p.z-root.y))-float2(6.2,1.4))/span);
     float2 mask=t*t*(3.-2.*t);

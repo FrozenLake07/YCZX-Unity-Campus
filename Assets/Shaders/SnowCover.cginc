@@ -30,8 +30,8 @@ void lmSnowCover(float3 p, float3 n, float3 v, float2 map, int kind, float expos
     // maps are mip-filtered so a film camera doesn't produce sparkling dots.
     float2 rotated=float2(.863*ground.x+.505*ground.y,.863*ground.y-.505*ground.x);
     float fine=LM_WRAP(_Chips,rotated*.764).r-.508;
-    float clump=LM_WRAP(_TarRough,ground*.435+float2(.17,.36)).r-.77;
-    float drift=LM_WRAP(_MortarRough,rotated*.129+.31).r-.768;
+    float clump=LM_ROUGH(4,ground*.435+float2(.17,.36)).r-.77;
+    float drift=LM_ROUGH(5,rotated*.129+.31).r-.768;
     float grain=clamp(1.32*fine+1.89*clump+1.44*drift,-.66,.66);
     float edge=_LMRoadEdge.SampleLevel(lm_linear_clamp_sampler,map,0).r;
     bool road=kind==2 || kind==41 || (kind==0 && abs(p.y+.420)<.0002 && edge>0.);
