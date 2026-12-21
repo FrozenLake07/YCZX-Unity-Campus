@@ -34,6 +34,8 @@ public static class AdminTrails
         "图书馆 · 窗前长案经方桌旁的窄道",
         "镜池 · 南北平道经池心十字径至行政楼前",
         "镜池 · 从西广场跨池心圆盘至东广场",
+        "行政楼 · 从报告厅连廊穿过西门厅到一层内廊",
+        "行政楼 · 从广场经缓坡穿过西门厅到一层内廊",
     };
 
     public static readonly Vector3[][] Paths = {
@@ -481,6 +483,25 @@ public static class AdminTrails
             new Vector3(9.2354f, -0.424f, -108.765f),
             new Vector3(11.2651f, -0.424f, -108.765f),
             new Vector3(14.43f, -0.424f, -108.765f),
+        },
+        // 29   行政楼 · 从报告厅连廊穿过西门厅到一层内廊
+        new Vector3[] {
+            new Vector3(-49.2f, -0.405f, -72f),
+            new Vector3(-49.2f, -0.389f, -64f),
+            new Vector3(-39.085f, -0.389f, -64f),
+            new Vector3(-39.085f, -0.416f, -57.6f),
+            new Vector3(-40.5f, -0.416f, -53.25f),
+            new Vector3(-40.5f, -0.436f, -49.2f),
+            new Vector3(-32f, -0.436f, -49.2f),
+        },
+        // 30   行政楼 · 从广场经缓坡穿过西门厅到一层内廊
+        new Vector3[] {
+            new Vector3(-31f, -0.424f, -64f),
+            new Vector3(-39.085f, -0.389f, -64f),
+            new Vector3(-39.085f, -0.416f, -57.6f),
+            new Vector3(-40.5f, -0.416f, -53.25f),
+            new Vector3(-40.5f, -0.436f, -49.2f),
+            new Vector3(-32f, -0.436f, -49.2f),
         },
     };
 }

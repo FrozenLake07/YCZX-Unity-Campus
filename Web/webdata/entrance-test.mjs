@@ -1,4 +1,4 @@
-// Sweep a real walking capsule across every bay of the second-floor platform.
+// Sweep the walking capsule across the platform and the ground-floor west entrance.
 import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'
@@ -112,5 +112,57 @@ for(const route of [pathGallery,outer,cross]){
  }
  pairs+=route.length-1
 }
-console.log(JSON.stringify({openWays:2*pairs,wallStops:stops,steps,maxHeightErrorMm:+(highest*1000).toFixed(2)}))
 
+// Administrative building, ground floor at the covered link to the auditorium.
+// Keep the capsule, height and streamed tiles continuous across both thresholds.
+const westEntrance={routes:0,passes:0,barriers:0,steps:0,maxStepMm:0}
+async function westWalk(route,barrierZ=null){
+ let p=[route[0][0],-.39,route[0][1]]
+ await sync(p)
+ const base=world.floor(p,{rise:.11,drop:.18})
+ assert(base,JSON.stringify({route,reason:'no starting floor'}))
+ p[1]=base.y
+ for(let j=1;j<route.length;j++){
+   const [ax,az]=route[j-1],[bx,bz]=route[j]
+   const n=Math.ceil(Math.hypot(bx-ax,bz-az)/.05)
+   const d=[(bx-ax)/n,0,(bz-az)/n]
+   for(let i=0;i<n;i++){
+     await sync(p)
+     const q=world.move(p,d),h=q.position[1]
+     westEntrance.steps++
+     assert(q.grounded&&h>-.5&&h<-.31,JSON.stringify({route,p,h,grounded:q.grounded}))
+     if(barrierZ===null)westEntrance.maxStepMm=Math.max(westEntrance.maxStepMm,Math.round(Math.abs(h-p[1])*1000))
+     assert(Math.abs(h-p[1])<(barrierZ===null ? .018 : .055),JSON.stringify({route,p,h}))
+     if(barrierZ===null)assert(!q.blocked,JSON.stringify({route,p,blockedAt:q.position}))
+     p=q.position
+   }
+   if(barrierZ===null)assert(Math.hypot(p[0]-bx,p[2]-bz)<.02,JSON.stringify({route,p,bx,bz}))
+ }
+ if(barrierZ!==null){
+   const distance=(barrierZ-p[2])*Math.sign(route.at(-1)[1]-route[0][1])
+   assert(distance>.12&&distance<.54,JSON.stringify({route,p,distance}))
+   westEntrance.barriers++
+ }
+}
+// Approach the threshold from the direct link, then enter the building.
+await westWalk([[-36.71,65.97],[-39.085,62],[-39.085,57.2]])
+westEntrance.passes++
+const vestibule=[[-39.085,64],[-39.085,57.6],[-40.5,53.25],[-40.5,49.2],[-32,49.2]]
+for(const entry of [[[-49.2,72],[-49.2,64]],[[-31,64]]]){
+ const route=[...entry,...vestibule]
+ await westWalk(route)
+ await westWalk([...route].reverse())
+ westEntrance.routes+=2
+}
+for(const dx of [-.53,-.26,0,.26,.53]){
+ const x=-39.085+dx
+ await westWalk([[x,62.4],[x,57.2]])
+ await westWalk([[x,57.2],[x,62.4]])
+ westEntrance.passes+=2
+}
+for(const x of [-40.63,-37.54]){
+ await westWalk([[x,62],[x,58]],59.705)
+ await westWalk([[x,58],[x,62]],59.705)
+}
+for(const x of [-33.3,-30])await westWalk([[x,62],[x,58]],59.94)
+console.log(JSON.stringify({westEntrance,openWays:2*pairs,wallStops:stops,steps,maxHeightErrorMm:+(highest*1000).toFixed(2)}))

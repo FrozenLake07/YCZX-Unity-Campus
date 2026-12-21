@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import { decodeIndex } from '../../webdata/decode.mjs'
 import { printView } from './post.js'
 import { Visitor } from './controller.js'
+import { adminWest } from './bearings.js'
 import { precipitation } from './precipitation.js'
 import { swans } from './swans.js'
 import { mirror } from './lake.js'
@@ -66,13 +67,14 @@ async function tour(){
  camera.updateProjectionMatrix()
  setProgress('正在铺设地面与光照',.105)
  const regions=new Sections(index,mobile)
- const wanted=Number(params.get('place')??48)
+ const entry=params.get('place')==='admin-west'?adminWest:undefined
+ const wanted=entry?.place??Number(params.get('place')??48)
  const place=index.landmarks[wanted]?wanted:48
  const requested=params.get('quality')
  const quality=['small','balanced','full'].includes(requested)?requested:(mobile?'small':'balanced')
  const season=Math.min(3,Math.max(0,parseInt(params.get('season'))||0))
  const resources=assets(index,mobile,f=>setProgress('正在铺设地面与光照',.105+.26*f))
- regions.prepare(place,quality,season).catch(()=>{})
+ regions.prepare(place,quality,season,entry?.position).catch(()=>{})
  const textures=await resources
  const env=environment(renderer,scene,textures,mobile)
  env.mirror=mirror(renderer,scene,mobile)
@@ -88,8 +90,8 @@ async function tour(){
  world.regions=regions
  world.quality=quality
  let last=performance.now(),count=0,ema=0,frames=0
- function jump(place){
-   player.teleport(place)
+ function jump(place,arrival){
+   player.teleport(place,arrival)
    world.startup=true;world.ready=false
    state.ready=false
    $('loader').hidden=false
@@ -108,7 +110,7 @@ async function tour(){
  ui.setup({player,scene,renderer,camera,world,jump,weather,env})
  const album=__ALBUM__?keepsakes({scene,env,player,camera,ui,state,world,root,records:__ALBUM__}):null
  ui.album=album
- jump(place)
+ jump(place,entry)
  addEventListener('resize',()=>{
    const portrait=camera.aspect<.85
    resize()

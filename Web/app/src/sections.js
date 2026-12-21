@@ -50,9 +50,9 @@ export class Sections{
     }
     return this.pending.get(section)
   }
-  async prepare(place,quality,season){
+  async prepare(place,quality,season,position){
     if(!this.directory.size)return
-    const [x,y,z]=this.index.landmarks[place].position
+    const [x,y,z]=position??this.index.landmarks[place].position
     const {wanted}=schedule(this.index,[x,y+1.613,z],{mobile:quality==='small',continuous:true,foundation:true,quality,season})
     const order=new Set()
     let size=0

@@ -131,12 +131,12 @@ export class Visitor{
     this.yaw+=dx*s*clamp(this.fov/74,.47,1.2)
     this.pitch=clamp(this.pitch+dy*s*clamp(this.fov/74,.47,1.2),-88,88)
   }
-  teleport(place){
+  teleport(place,arrival){
     const dest=this.index.landmarks[place]
     this.resetInput()
     this.id=dest.id
-    this.yaw=Yaws[place];this.pitch=Pitch[place]
-    this.feet=dest.position.slice()
+    this.yaw=arrival?.yaw??Yaws[place];this.pitch=arrival?.pitch??Pitch[place]
+    this.feet=(arrival?.position??dest.position).slice()
     this.walk=this.feet.slice()
     if(!this.customFov)this.fov=this.standardFov
     this.flying=false
