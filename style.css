@@ -3,10 +3,10 @@
 :root{
   --ink:#1d3c32;--accent:#235543;--sand:#f5f5ed;--light:#ffffffbc;
   --gap:clamp(17px,2.6vw,38px);
-  --left:max(var(--gap),env(safe-area-inset-left));
-  --right:max(var(--gap),env(safe-area-inset-right));
-  --top:max(clamp(18px,3.65vh,34px),env(safe-area-inset-top));
-  --bottom:max(clamp(20px,4.15vh,40px),calc(env(safe-area-inset-bottom) + 12px))
+  --left:max(var(--gap),var(--safe-left));
+  --right:max(var(--gap),var(--safe-right));
+  --top:max(clamp(18px,3.65vh,34px),var(--safe-top));
+  --bottom:max(clamp(20px,4.15vh,40px),calc(var(--safe-bottom) + 12px))
 }
 #hud{user-select:none;-webkit-user-select:none;position:fixed;left:0;right:0;top:var(--view-top,0px);height:var(--view-height,100vh);pointer-events:none;color:white;isolation:isolate}
 #hud:before,#hud:after{position:absolute;content:"";width:100%;height:clamp(144px,23vh,235px);left:0;z-index:-1}
@@ -135,7 +135,7 @@ dd{margin:0;color:#54685e}
  #fly{padding:0 12px}
  #nudge{bottom:calc(var(--bottom) + 66px)}
  .location{bottom:unset;top:calc(var(--top) + 42px);max-width:80vw;font-size:13px}
- #map-panel{width:100%;bottom:0;top:auto;left:0;transform:none;padding:12px 15px max(env(safe-area-inset-bottom),10px);border-radius:24px 24px 0 0;max-height:calc(var(--view-height,100vh) - var(--top));height:min(880px,calc(var(--view-height,100vh) - var(--top)))}
+ #map-panel{width:100%;bottom:0;top:auto;left:0;transform:none;padding:12px 15px max(var(--safe-bottom),10px);border-radius:24px 24px 0 0;max-height:calc(var(--view-height,100vh) - var(--top));height:min(880px,calc(var(--view-height,100vh) - var(--top)))}
  .directory{display:flex;flex-direction:column;gap:11px;margin-top:9px;flex:1}
  .places{min-height:0;height:auto;flex:1}
  .mapbox{height:min(35vh,72vw);flex:none;border-radius:13px}
@@ -143,7 +143,7 @@ dd{margin:0;color:#54685e}
  .mark[data-place="1"],.mark[data-place="9"],.mark[data-place="21"],.mark[data-place="60"]{display:none}
  .mark[data-place="0"] span{top:21px;bottom:auto}
  .mark span{font-size:10px;bottom:21px;padding:2px 3px;white-space:nowrap}
- #options-panel{top:auto;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:94vw;max-height:calc(var(--view-height,100vh) - var(--top) - 28px)}
+ #options-panel{top:auto;bottom:max(12px,var(--safe-bottom));left:50%;transform:translateX(-50%);width:94vw;max-height:calc(var(--view-height,100vh) - var(--top) - 28px)}
  .pane{padding:13px 20px}
  #climate-panel{max-height:calc(var(--view-height,100vh) - var(--top) - var(--bottom) - 105px)}
  .compass{display:none}
@@ -156,25 +156,7 @@ dd{margin:0;color:#54685e}
  #fly{padding:0 10px}
  #climate svg:last-child{display:none}
 }
-@media (max-height:540px) and (orientation:landscape){
- :root{--top:12px;--bottom:max(11px,env(safe-area-inset-bottom))}
- #climate-panel{bottom:50%;transform:translate(-50%,50%)}
- .brand b{font-size:18px}
- .brand small{font-size:10px}
- .brand img{width:38px;height:38px}
- #stick{width:96px;height:96px;left:calc(var(--left) + 4px);bottom:calc(var(--bottom) + 12px)}
- #height{bottom:calc(var(--bottom) + 8px)}
- .pane{padding:9px 20px 15px}
- .pane h3{margin:8px 0}
- .directory{grid-template-columns:minmax(0,1fr) 231px;margin-top:5px;gap:12px}
- .atlas{width:min(100%,calc((var(--view-height,100vh) - var(--top) - var(--bottom) - 90px)*1.31579))}
- .mapbox{min-height:min(calc(var(--view-height,100vh) - var(--top) - var(--bottom) - 90px),62vw)}
- .mark[data-place="1"],.mark[data-place="9"],.mark[data-place="21"],.mark[data-place="60"]{display:none}
- .filters{flex-shrink:0;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;margin:5px 0}
- .filters button{flex-shrink:0}
- .dock button{height:43px}
- #nudge{bottom:calc(var(--bottom) + 69px)}
-}
+
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .field-label{display:flex;align-items:center;gap:12px;font-size:13px;color:#566f63;margin-top:13px}
 .field-label output{color:var(--accent);font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
@@ -183,10 +165,8 @@ dd{margin:0;color:#54685e}
 #fov,#volume{width:100%;cursor:ew-resize;accent-color:var(--accent);margin:0;padding:0;height:30px;display:block;touch-action:pan-y}
 :where(html.touch) .field-label button,:where(html.touch) #fov,:where(html.touch) #volume{min-height:44px}
 
-/* The east entrance faces the avenue beside the lake. Keep its label
-   to the west of its pin, with the lake on the other side. */
+/* Keep the art centre label clear of the south entrance. */
 .atlas .mark[data-place="30"] span{right:14px;bottom:9px}
-
 
 .cluster.weather button{display:flex;flex-direction:column;gap:5px;min-height:68px}
 .cluster.weather button svg{height:22px}
@@ -223,7 +203,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .keyboard .panelhead{min-height:38px}
 .keyboard .choice{min-height:42px}
 @media(max-width:420px){
- .tools{right:max(9px,env(safe-area-inset-right))}
+ .tools{right:max(9px,var(--safe-right))}
  .tools .circle{width:40px;height:43px}
  .brand{gap:7px}
  .brand b{font-size:19px}
@@ -242,37 +222,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .pane{padding-inline:14px}
  .cluster.weather button{font-size:13px}
 }
-@media(max-height:565px) and (orientation:landscape){
- .tools{top:max(8px,env(safe-area-inset-top));padding:1px}
- .circle{height:42px;width:43px}
- .location{top:calc(var(--top) + 38px)}
- .brand{gap:9px}
- .dock{gap:1px;padding:4px}
- .dock button,#fly,.dock .guide{padding-inline:11px;font-size:13px}
- .dock .guide{gap:6px}
- #nudge{font-size:11px;bottom:calc(var(--bottom) + 60px)}
- #stick{width:94px;height:94px;left:var(--left)}
- #map-panel{width:calc(100% - var(--left) - var(--right));left:var(--left);transform:translateY(-50%);padding:5px 14px 10px}
- #map-panel .mapbox{min-height:0}
- #map-panel .directory{height:calc(var(--view-height,100vh) - var(--top) - var(--bottom) - 68px);margin-top:3px;grid-template-columns:minmax(0,1fr) minmax(209px,39%)}
- #map-panel .places{height:100%;min-height:0}
- #map-panel .lookup{flex-shrink:0;min-height:37px}
- .filters button{height:37px}
- #height{gap:6px}
-}
-@media(max-height:565px) and (orientation:landscape) and (max-width:660px){
- .dock button,.dock .guide,#fly,#climate{gap:4px;padding-inline:8px}
- #fly span,#climate svg:last-child{display:none}
- #fly{width:45px}
- #stick{width:86px;height:86px}
-}
-@media(max-height:565px) and (orientation:landscape) and (max-width:535px){
- #nudge,.dock .guide span,#climate i{display:none}
- .dock .guide{width:44px}
- .dock button,#climate{padding-inline:5px}
- #stick{width:76px;height:76px}
- #height button{height:42px;width:42px}
-}
+
 @media(max-height:620px) and (orientation:portrait){
  #map-panel .mapbox{height:min(29vh,57vw)}
  .atlas{width:min(100%,38vh)}
@@ -280,8 +230,114 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  #map-panel .filters button{height:38px}
 }
 
-
 .touch .lookup input{font-size:16px;min-width:0}
+/* The host can be shorter than the glass (QQ, browser bars or a notch).
+   The forced view maps physical safe edges onto the rotated page. */
+:root{
+ --safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);
+ --safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px)
+}
+.turned{
+ --safe-top:env(safe-area-inset-right,0px);--safe-right:env(safe-area-inset-bottom,0px);
+ --safe-bottom:env(safe-area-inset-left,0px);--safe-left:env(safe-area-inset-top,0px)
+}
+.turned body{
+ position:fixed;left:0;top:0;width:var(--stage-width);height:var(--stage-height);
+ transform-origin:0 0;transform:translateX(var(--stage-height)) rotate(90deg)
+}
+.turned #hud{left:var(--view-left);width:var(--view-width);right:auto}
+.turn{
+ position:absolute;right:var(--right);top:calc(var(--top) + 54px);border-radius:26px;
+ gap:6px;padding:0 13px;height:44px;font-size:13px;background:#10261fa6
+}
+.touch:not(.wide) .location{max-width:calc(100% - var(--left) - var(--right) - 94px)}
+.touch .location span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.turn:active,.circle:active{background:#205542}
+.wide{
+ --top:max(8px,calc(var(--safe-top) + 4px));--bottom:max(10px,calc(var(--safe-bottom) + 4px));
+ --left:max(14px,calc(var(--safe-left) + 9px));--right:max(14px,calc(var(--safe-right) + 9px));
+ --space:calc(var(--view-height) - var(--top) - var(--bottom));--mid:calc((100% + var(--left) - var(--right))/2)
+}
+.wide #hud:before,.wide #hud:after{height:min(118px,calc(var(--view-height)*.39))}
+.wide .tools{top:var(--top);right:var(--right);gap:0;padding:1px}
+.wide .circle,.wide .bare{height:44px;width:44px}
+.wide .turn{right:calc(var(--right) + 187px);top:calc(var(--top) + 2px)}
+.wide .tools:has([data-action=full][hidden]) + .turn{right:calc(var(--right) + 143px)}
+.wide .brand{height:45px;gap:9px}
+.wide .brand b{font-size:18px}
+.wide .brand img{width:38px;height:38px;display:block}
+.wide .brand small{font-size:10px;margin-top:3px}
+.wide .location{top:calc(var(--top) + 46px);bottom:auto;max-width:52%;font-size:13px}
+.wide .dock{padding:4px;gap:1px;left:var(--mid);max-width:none}
+.wide .dock button,.wide #fly,.wide .dock .guide,.wide #climate{height:44px;padding-inline:11px;font-size:13px;gap:6px}
+.wide #nudge{font-size:11px;bottom:calc(var(--bottom) + 59px);left:var(--mid)}
+.wide #stick{width:104px;height:104px;left:var(--left);bottom:calc(var(--bottom) + 7px)}
+.wide #height{right:var(--right);bottom:calc(var(--bottom) + 6px);gap:7px}
+.wide #height button{width:49px;height:49px}
+.wide #notice{top:var(--top);max-width:45%;font-size:13px;padding:11px 16px}
+.small-wide .dock button,.small-wide .dock .guide,.small-wide #fly,.small-wide #climate{gap:4px;padding-inline:8px}
+.small-wide #fly span,.small-wide #climate svg:last-child,.mini-wide .turn span{display:none}
+.small-wide #fly,.mini-wide .turn{width:44px}
+.small-wide #stick,.short-wide #stick{width:88px;height:88px}
+.small-wide #stick i,.short-wide #stick i{width:34px;height:34px}
+.mini-wide .brand img,.mini-wide .brand small,.mini-wide #nudge,.mini-wide .dock .guide span,.mini-wide #climate i{display:none}
+.mini-wide .dock .guide{width:44px}
+.mini-wide #stick{width:76px;height:76px}
+.mini-wide .dock button,.mini-wide #climate{padding-inline:5px}
+.mini-wide .dock{left:calc(var(--mid) + 15px)}
+.short-wide #height button,.mini-wide #height button{height:44px;width:44px}
+.short-wide #stick,.short-wide #height{bottom:var(--bottom)}
+.short-wide .brand small{display:none}
+.short-wide .brand img{height:31px;width:31px}
+.short-wide .brand{height:33px}
+.short-wide .location{top:calc(var(--top) + 34px)}
+.wide .pane{padding:7px 18px 14px;border-radius:18px;max-height:var(--space)}
+.wide .pane h3{margin:9px 0 6px}
+.wide .panelhead h2{font-size:18px}
+.wide #options-panel{top:var(--top);right:var(--right);left:auto;bottom:auto;width:min(382px,calc(100% - var(--left) - var(--right)));max-height:var(--space);transform:none}
+.wide #options-panel .panelhead{top:-7px}
+.wide #options-panel .mode-link{margin-top:4px}
+.wide #options-panel .field-label{margin-top:5px}
+.wide #climate-panel{
+ display:grid;grid-template-columns:33px minmax(0,1fr);align-items:center;gap:7px 8px;
+ top:calc(var(--top) + var(--space)/2);left:var(--mid);bottom:auto;transform:translate(-50%,-50%);
+ width:min(525px,calc(100% - var(--left) - var(--right)));padding:4px 16px 13px;max-height:var(--space)
+}
+.wide #climate-panel .panelhead{grid-column:1 / -1;top:-4px}
+.wide #climate-panel h3{margin:0}
+.wide #climate-panel .cluster button{min-height:44px;flex-direction:row;gap:4px;white-space:nowrap;font-size:14px}
+.wide #climate-panel .cluster svg{height:19px;width:19px}
+.mini-wide #climate-panel .weather svg{display:none}
+.short-wide #climate-panel{row-gap:4px;padding-block:2px 8px}
+/* In a short window, search occupies the header so the choice list stays
+   scrollable. The software keyboard uses the dedicated layout below. */
+.wide:not(.keyboard) #map-panel{
+ inset:var(--top) var(--right) var(--bottom) var(--left);padding:6px 14px 10px;transform:none;width:auto;
+ height:auto;max-height:none;display:grid;gap:5px 10px;grid-template-columns:minmax(0,1fr) clamp(166px,34%,310px) 44px;
+ grid-template-rows:44px 44px minmax(0,1fr)
+}
+.wide:not(.keyboard) #map-panel :is(.panelhead,.directory,.places){display:contents}
+.wide:not(.keyboard) #map-panel h2{grid-area:1 / 1;align-self:center}
+.wide:not(.keyboard) #map-panel .bare{grid-area:1 / 3;margin:0}
+.wide:not(.keyboard) .mapbox{grid-area:2 / 1 / 4 / 2;min-height:0;height:auto}
+.wide:not(.keyboard) .atlas{width:min(100%,calc((var(--space) - 78px)*1.31579))}
+.wide:not(.keyboard) .lookup{grid-area:1 / 2;height:44px;min-width:0}
+.wide:not(.keyboard) .filters{grid-area:2 / 2 / 3 / 4;flex-wrap:nowrap;overflow-x:auto;margin:0;gap:4px;scrollbar-width:none}
+.wide:not(.keyboard) .filters button{flex-shrink:0;height:44px;white-space:nowrap}
+.wide:not(.keyboard) .choices{grid-area:3 / 2 / 4 / 4;overflow-y:auto}
+.wide .mark span{font-size:10px;padding:2px 4px}
+.wide .mark:is([data-place="1"],[data-place="9"],[data-place="21"],[data-place="60"]){display:none}
+.short-wide .mark:is([data-place="8"],[data-place="27"],[data-place="56"],[data-place="3"]){display:none}
+.wide.keyboard:not(.ime-strip) #map-panel{top:0;bottom:auto;transform:none;left:var(--left);width:calc(100% - var(--left) - var(--right));height:var(--view-height);max-height:var(--view-height)}
+.wide.keyboard:not(.ime-strip) .places{display:flex;flex-direction:column}
+.turned.keyboard .choices small{display:none}
+
+/* The two destinations are only a short walk apart. Place the labels
+   on opposite sides of the visitor marker. */
+.atlas .mark[data-place="48"] span{left:13px;bottom:9px;top:auto}
+.wide .atlas .mark[data-place="30"] span{right:15px;bottom:11px}
+.turn,.tools,.dock{white-space:nowrap}
+
 /* Some landscape IMEs leave only a single line above the keyboard. */
 .ime-strip #map-panel{
  top:50%;bottom:auto;transform:translateY(-50%);left:var(--left);width:calc(100% - var(--left) - var(--right));
@@ -303,16 +359,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .ime-strip .choice{padding-inline:3px}
 }
 
-
 .mode-link{min-height:44px;width:100%;margin-top:14px;border:1px solid #93b0a3;border-radius:13px;color:#1d5540;font-size:14px;font-weight:550;background:#f1f6f1}
 .mode-link:active,.mode-link:hover{background:#e2eee5}
-
 
 @media(orientation:landscape) and (max-height:480px){
  #climate-panel{
    display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:7px 8px;
    width:min(525px,calc(100% - var(--left) - var(--right)));padding:6px 16px 14px;
-   max-height:calc(var(--view-height,100vh) - max(6px,env(safe-area-inset-top)) - max(6px,env(safe-area-inset-bottom)))
+   max-height:calc(var(--view-height,100vh) - max(6px,var(--safe-top)) - max(6px,var(--safe-bottom)))
  }
  #climate-panel .panelhead{grid-column:1 / -1}
  #climate-panel h3{margin:0}
