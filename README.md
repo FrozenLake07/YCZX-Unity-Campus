@@ -2,7 +2,11 @@
 
 **江苏省盐城中学 3D 校园漫游** · [YCZX-Unity-Campus](https://github.com/FrozenLake07/YCZX-Unity-Campus)
 
-**[下载网页版 v17.6（Windows x64，约 471 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.6/LuMing-Web-v17.6-Windows-x64.zip)**
+**[在线打开《云游盐中》](https://frozenlake07.github.io/YCZX-Unity-Campus/)** · [轻量单文件（198 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.6.1/LuMing-v17.6.1-Lite.html) · [完整单文件（567 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.6.1/LuMing-v17.6.1-Full.html)
+
+电脑下载 HTML 后可用最新版 Edge 或 Chrome 直接打开。iPhone 和安卓手机推荐使用在线版，打开后可将网页添加到主屏幕。
+
+**[下载网页版 v17.6.1（Windows x64，约 456 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.6.1/LuMing-Web-v17.6.1-Windows-x64.zip)**
 
 完整解压后，双击 `LuMing\LuMing.cmd` 即可在本机浏览器中漫游。浏览期间请保留命令窗口。
 
@@ -19,6 +23,11 @@
 仓库中的 [`Assets/Art/Campus.lum`](Assets/Art/Campus.lum) 是导出给 Unity 使用的校园模型数据。修改 `.blend` 后，Unity 场景不会自动同步。当前模型包仅包含可编辑源文件、授权说明和 CC0 正文。
 
 ## 更新日志
+
+### v17.6.1 · 云游盐中
+
+- 新增[在线漫游](https://frozenlake07.github.io/YCZX-Unity-Campus/)和[两种离线 HTML](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/tag/v17.6.1)，两版均保留 72 个导览地点、四季和天气。
+- 更新 87 间教室的课表。每天下午五节，周三、周五下午第四节为体活课。其他时段为模拟排课。
 
 ### v17.6 · 网页漫游
 
