@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#f3f3e9">
+<meta name="application-name" content="云游盐中">
+<meta name="description" content="漫游江苏省盐城中学鹿鸣路校区。从南门走到鹿鸣湖，穿过紫藤长廊，在四季与晴雨之间重返教室。">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="云游盐中">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>云游盐中 · 江苏省盐城中学</title>
+<link rel="icon" href="./emblem.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.json">
+<link rel="license" href="./licenses/LICENSING.md">
+<style>/* STYLES */</style>
+</head>
+<body>
+<canvas id="campus" tabindex="0" aria-label="江苏省盐城中学三维漫游"></canvas>
+<section id="loader" aria-label="进入校园">
+ <div class="intro">
+  <img width="62" height="62" src="./emblem.svg" alt="">
+  <h1>云游盐中</h1>
+  <div class="progress"><div id="meter"></div></div>
+  <div id="stage" role="status">正在准备校园漫游</div>
+  <div id="fault" role="alert"></div>
+  <button id="retry" hidden>重新进入</button>
+  <noscript>请在启用 JavaScript 的系统浏览器里打开网页链接。</noscript>
+ </div>
+ <div id="entry-tools">
+  <p id="entry-note" hidden></p>
+  <button id="entry-help">打开帮助</button><i></i><a href="?preview=1" id="entry-preview">先看校园图册</a>
+ </div>
+</section>
+<section id="support" hidden role="dialog" aria-modal="true" aria-labelledby="support-title">
+ <div class="help-body">
+  <header><div class="help-logo"><img src="./emblem.svg" width="34" height="34" alt="">云游盐中</div>
+   <button id="support-close" aria-label="关闭" hidden>×</button>
+  </header>
+  <h2 id="support-title">漫游打开方式</h2>
+  <p id="support-message"></p>
+  <div class="help-options">
+   <a id="recommend" href="?compat=1">进入流畅模式</a><a id="preview-link" href="?preview=1">看校园图册</a>
+  </div>
+  <div class="help-share">
+   <h3 id="external">换个浏览器打开</h3>
+   <p id="directions"></p>
+   <button id="copy-link">复制漫游链接</button>
+   <input readonly id="address" aria-label="漫游链接" hidden>
+   <div id="copy-note" role="status"></div>
+  </div>
+  <details id="requirements">
+   <summary>运行环境与操作</summary>
+   <p>通过 HTTPS 打开网页，允许 JavaScript、WebP 图片和硬件加速。三维漫游需要可用的 WebGL 2 或 WebGPU。首次进入建议使用 Wi-Fi。</p>
+   <p>安卓推荐更新 Chrome 或系统浏览器和 Android System WebView。iPhone 和 iPad 请用新版 Safari。电脑可用新版 Edge、Chrome 或 Safari。</p>
+   <p>左手推摇杆移动，右手拖动画面环视。点脚印可以飞行，按住箭头升降。横屏能看到更宽的校园。</p>
+   <p>QQ 文件预览可能不运行脚本。请分享网页链接。图册只显示漫游截图，不需要 3D 加速。</p>
+  </details>
+  <a id="normal-link" href="./">进入标准模式</a>
+ </div>
+</section>
+<section id="postcards" hidden aria-label="校园图册">
+ <header><div class="help-logo"><img src="./emblem.svg" width="35" height="35" alt="">云游盐中</div>
+  <button id="cards-help">打开帮助</button>
+ </header>
+ <figure>
+  <div class="photo-wrap"><img id="campus-image" alt=""><span id="image-failed" hidden>图片未能载入，请检查网络后重试</span></div>
+  <figcaption>
+   <div><span id="card-count"></span><h2 id="card-title" aria-live="polite"></h2></div>
+   <div><button id="previous" aria-label="上一张">‹</button><button id="next" aria-label="下一张">›</button></div>
+  </figcaption>
+ </figure>
+ <footer><p>校园图册 · 三维漫游截图</p><a href="./" id="visit">去这里漫游</a></footer>
+</section>
+<script>/* STARTUP */</script>
+</body>
+</html>

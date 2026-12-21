@@ -94,13 +94,13 @@ function architecture(maps,env,d){
  const floorJoint=joint(tex.div(.62),vec2(.6),vec2(.00118))
  base=base.mul(select(bricks,float(1).sub(wallJoint.mul(.32)),select(floor,float(1).sub(floorJoint.mul(.51)),1)))
  if(combine&&!d.gallery||d.print){
-   const mark=texture(maps.print,tex)
+   const mark=maps.print.sample(tex)
    base=select(between(tag,204,207).or(between(tag,216,218)),mark.rgb,base)
  }
  if(d.gallery)base=select(match(191),maps.gallery.sample(tex).rgb,base)
  if(combine&&!d.gallery||d.badge)base=select(match(190),texture(maps.badge,tex).rgb,base)
- const front=frontage({maps,tag,pigment,base,cover,roughness:float(-1)})
- const finer=finish({tag,base:front.base,maps,env})
+ const front=env.efficient?{base,roughness:float(-1),normalNode:null}:frontage({maps,tag,pigment,base,cover,roughness:float(-1)})
+ const finer=env.efficient?{base:front.base,roughness:float(0),extra:vec3(0)}:finish({tag,base:front.base,maps,env})
  base=finer.base
  const autumnCherry=match(198,200).and(env.seasons.equal(2))
  base=select(autumnCherry,mix(base,vec3(.534,.165,.027),.62),base)

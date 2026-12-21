@@ -1,3 +1,4 @@
+import { requestBytes } from './network.js'
 // The same dry hiss and stereo leaf taps as the desktop edition, created
 // locally. Fold the filter history across the loop boundary to avoid a click.
 export function rainLoop(ctx){
@@ -63,9 +64,7 @@ export class Ambience{
    this.bus.gain.value=0;this.bus.connect(ctx.destination)
    this.sources=new Set()
    const clips=await Promise.all(['foot','rushes','canopy'].map(async name=>{
-     const r=await fetch('./art/'+name+'.wav')
-     if(!r.ok)throw Error(name+' unavailable')
-     return ctx.decodeAudioData(await r.arrayBuffer())
+     return ctx.decodeAudioData(await requestBytes('art/'+name+'.wav'))
    }))
    if(this.ctx!==ctx)return
    this.step=clips[0]

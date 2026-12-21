@@ -5,7 +5,9 @@ const [source,output,mode]=process.argv.slice(2)
 const lite=mode==='lite'
 if(process.argv.includes('--with-album'))throw Error('Use the released public package')
 const site=path.resolve(source),web=path.resolve(__dirname,'../app')
-const data=k=>fs.readFileSync(path.join(site,k))
+let decoder
+const fromSite=k=>fs.readFileSync(path.join(site,k))
+const data=k=>k==='decode.js'?decoder:fromSite(k)
 const uri=k=>'data:image/svg+xml;base64,'+data(k).toString('base64')
 const logo=uri('emblem.svg'),atlas=uri('campus.svg')
 const opts={absWorkingDir:web,bundle:true,format:'esm',minify:true,legalComments:'inline',target:['es2022'],charset:'utf8',nodePaths:[path.resolve(__dirname,'../node_modules')],define:{__QA__:'false',__ALBUM__:'null'},write:false}
@@ -16,9 +18,9 @@ const adapt={name:'portable',setup(build){
   if(!args.path.startsWith(path.join(web,'src')+path.sep))return
   let js=fs.readFileSync(args.path,'utf8').replaceAll('fetch(','globalThis.LuMingFiles.response(')
   switch(path.basename(args.path)){
-   case 'stream.js':js=swap(js,"new URL('./decode.js',import.meta.url)","globalThis.LuMingFiles.url('decode.js')");js=swap(js,",{type:'module'})",")");js=swap(js,"w.onerror=e=>this.report(e.message||'分块工作线程无法启动')","w.onerror=e=>this.onFatal?.(new Error(e.message||'请在浏览器中重新打开离线文件'))");break
-   case 'sections.js':js=swap(js,'if(!entry){worker.postMessage(request);return}',"if(!entry){const payload=await globalThis.LuMingFiles.bytes('data/'+request.url);worker.postMessage({...request,payload},[payload]);return}");break
-   case 'textures.js':js=swap(js,'loadAsync(url)','loadAsync(globalThis.LuMingFiles.url(url))');break
+   case 'decoders.js':
+    js=swap(js,"new URL(globalThis.lmEntry?.worker||'./decode.js',import.meta.url)","globalThis.LuMingFiles.url('decode.js')")
+    break
    case 'interface.js':
     js=swap(js,'src="emblem.svg"','src="'+logo+'"').replaceAll('鹿鸣四季','云游盐中')
     if(lite)js=swap(js,"'<h3>画面精度</h3>'+cluster('quality',modes)+","'<h3>画面精度 · 轻量版</h3>'+")
@@ -26,7 +28,7 @@ const adapt={name:'portable',setup(build){
    case 'guide.js':js=swap(js,'./campus.svg',atlas);break
    case 'main.js':
     if(lite){
-     js=swap(js,"const mobile=matchMedia('(pointer:coarse)').matches||innerWidth<780","const mobile=true")
+     js=swap(js,"const mobile=compact||compatible","const mobile=true")
      js=swap(js,"const quality=['small','balanced','full'].includes(requested)?requested:(mobile?'small':'balanced')","const quality='small'")
     }
   }
@@ -60,17 +62,25 @@ for(const [file,ids] of index.packs){
 }
 for(const e of index.files)if(wants(e)&&!location.has(e.url))keep.add('data/'+e.url)
 for(const k of keep)assert(/^(decode\.js|art\/[\w.-]+|data\/(maps\/|tiles\/)?[\w.-]+)$/.test(k)&&!k.startsWith('art/p-'),k)
-const size=k=>fs.statSync(path.join(site,k)).size
+const baseline=esbuild.buildSync({...opts,entryPoints:['src/main.js','src/decode.js'],outdir:'build'})
+decoder=Buffer.from(baseline.outputFiles.find(f=>path.basename(f.path)==='decode.js').contents)
+// The release supplies assets. Always embed the decoder from the same source
+// tree as the front end, including when the input is the original 17.6.1 ZIP.
+const hashOf=key=>crypto.createHash('sha256').update(fromSite(key)).digest('hex')
+const original=hashOf('main.js')==='119ab9965ef4d823befb9068711d4ab90437c45ec687cf21091c2a3e0e82725a'
+if(original){
+ assert.equal(hashOf('data/index.json.gz'),'08ac57dc0239e88372a5d6fad1aff6f632aa8b52d917a324af2b323e6fd5faf2')
+ assert.equal(hashOf('decode.js'),'aff4a9ea46f4ffd1b23573ffca32423e0c7b1d70c3ef89c1987795b2987a55b1')
+}else for(const f of baseline.outputFiles)assert(fromSite(path.basename(f.path)).equals(Buffer.from(f.contents)),'Matching bundle/version required')
+const size=k=>k==='decode.js'?decoder.length:fs.statSync(path.join(site,k)).size
 const total=[...keep].reduce((n,k)=>n+size(k),0)
-const license=['LICENSE','Three-LICENSE.txt','LICENSES/CC0-1.0.txt','LICENSING.md'].map(f=>fs.readFileSync(path.resolve(site,'..','版权',f),'utf8')).join('\n\n')
+const license=['LICENSE','Three-LICENSE.txt','LICENSES/CC0-1.0.txt','LICENSING.md'].map(f=>fs.readFileSync(path.resolve(site,'..','版权',f),'utf8')).concat(fs.readFileSync(path.join(web,'fflate-LICENSE.txt'),'utf8')).join('\n\n')
 async function build(){
- const baseline=esbuild.buildSync({...opts,entryPoints:['src/main.js','src/decode.js'],outdir:'build'})
- for(const f of baseline.outputFiles)assert(data(path.basename(f.path)).equals(Buffer.from(f.contents)),'Matching bundle/version required')
  const mod=(await esbuild.build({...opts,entryPoints:[entry],plugins:[adapt]})).outputFiles[0].text
  assert(!mod.includes('import.meta.url')&&!mod.includes('art/p-')&&!mod.match(/<\/script/i))
- const header=data('index.html').toString().split('<script type="module"')[0]
+ const header=fs.readFileSync(path.join(web,'src/index.html'),'utf8').split('<script type="module"')[0]
   .replaceAll('./emblem.svg',logo).replaceAll('鹿鸣四季','云游盐中')
-  .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+data('style.css').toString()+'</style>')
+  .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+fs.readFileSync(path.join(web,'src/style.css'),'utf8')+'</style>')
   .replace('正在读取校园地图','请用浏览器打开此文件。若手机只显示预览，请使用在线版。')
  fs.mkdirSync(path.dirname(output),{recursive:true})
  const file=fs.openSync(output,'w')

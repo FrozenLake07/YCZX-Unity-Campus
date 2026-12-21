@@ -67,6 +67,7 @@ export function guide(ui,holder){
  })
  field.addEventListener('input',filter)
  field.addEventListener('keydown',e=>{
+   if(e.isComposing||e.keyCode===229)return
    if(e.key==='Enter')choices.querySelector('button')?.click()
    else if(e.key==='Escape'){e.preventDefault();ui.panel(null)}
  })

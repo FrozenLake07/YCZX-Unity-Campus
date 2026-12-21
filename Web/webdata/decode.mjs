@@ -116,8 +116,17 @@ export async function unpack(source) {
   const b = bytesOf(source)
   // Also valid when a static server has applied Content-Encoding: gzip.
   if (b[0] !== 0x1f || b[1] !== 0x8b) return b
-  const s = new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))
-  return new Uint8Array(await new Response(s).arrayBuffer())
+  if (typeof DecompressionStream === "function" && typeof Blob.prototype.stream === "function") {
+    let decoder
+    try { decoder = new DecompressionStream("gzip") } catch {}
+    if (decoder) {
+      const s = new Blob([b]).stream().pipeThrough(decoder)
+      return new Uint8Array(await new Response(s).arrayBuffer())
+    }
+  }
+  // Embedded browsers may expose WebGL 2 without the Compression Streams API.
+  const { gunzipSync } = await import("three/addons/libs/fflate.module.js")
+  return gunzipSync(b)
 }
 
 export async function decode(source, options) {

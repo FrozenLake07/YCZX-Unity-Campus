@@ -1,3 +1,4 @@
+import { touch as matchTouch, gesture, viewport } from './device.js'
 import { skies } from './climate.js'
 import { Ambience } from './audio.js'
 import { icon } from './icons.js'
@@ -7,7 +8,6 @@ const $=id=>document.getElementById(id)
 const seasons=['春','夏','秋','冬'], leaves=['pink','leaf','fall','snow']
 const times=['清晨','日间','黄昏','暮色']
 const modes=['轻量','均衡','精细'], quality=['small','balanced','full']
-const matchTouch=matchMedia('(pointer:coarse)').matches
 const button=(id,label,glyph,c='circle')=>'<button class="'+c+'" data-action="'+id+'" aria-label="'+label+'" title="'+label+'">'+icon(glyph)+'</button>'
 function header(title){
  return '<header class="panelhead"><h2>'+title+'</h2>'+button('close','关闭','close','bare')+'</header>'
@@ -57,12 +57,14 @@ export class Interface{
       '<h3>时段</h3>'+cluster('time',times)+
       '<h3>天气</h3>'+cluster('weather',skies,['sun','cloud','haze','rain','snow'])+'</section>'+
     '<section id="options-panel" class="pane" role="dialog" aria-label="漫游设置与操作" hidden>'+header('漫游设置')+
+      (globalThis.lmEntry?'<button class="mode-link" data-action="switchMode">'+(globalThis.lmEntry.compat?'用标准模式重新进入':'用流畅模式重新进入')+'</button>':'')+
       '<h3>画面精度</h3>'+cluster('quality',modes)+
       '<div class="field-label"><label for="fov">垂直视野</label><output id="degrees" for="fov"></output><button data-action="defaultView">恢复默认</button></div>'+
       '<input id="fov" type="range" min="32" max="105" step="1" aria-label="垂直视野">'+
       '<div class="field-label"><label for="volume">环境音量</label><output id="loudness" for="volume"></output></div>'+
       '<input id="volume" type="range" min="0" max="100" step="1" value="68" aria-label="环境音量">'+
       '<h3>操作方式</h3>'+controls()+
+      (globalThis.lmEntry?'<button class="help-link" data-action="help">运行要求与分享链接</button>':'')+
       '<div class="caption">'+this.state.backend+' · LuMing 17.6</div></section>'
    this.lens(this.player.fov)
    $('fov').addEventListener('input',event=>this.player.field(event.target.valueAsNumber,true,true))
@@ -99,8 +101,11 @@ export class Interface{
    })
    if(!document.fullscreenEnabled)host.querySelector('[data-action=full]').hidden=true
    for(const b of host.querySelectorAll('#height button')){
-     b.addEventListener('pointerdown',e=>{b.setPointerCapture(e.pointerId);this.player.rise=b.dataset.action==='ascend'?1:-1})
-     b.addEventListener('lostpointercapture',()=>{this.player.rise=0})
+     const direction=b.dataset.action==='ascend'?1:-1
+     gesture(b,()=>{
+       if(!this.canMove()||!this.player.flying)return false
+       this.player.rise=direction
+     },()=>{},()=>{if(this.player.rise===direction)this.player.rise=0})
    }
    document.addEventListener('pointerlockchange',()=>{this.hud.classList.toggle('locked',!!document.pointerLockElement)})
    this.refresh()
@@ -149,10 +154,16 @@ export class Interface{
      const pane=$(name+'-panel')
      pane.hidden=false;pane.querySelector('button')?.focus({preventScroll:true})
    }else $('campus').focus({preventScroll:true})
+   viewport()
  }
  async act(action){
    if(!this.state.ready)return
    if(['map','climate','options'].includes(action))this.panel(action)
+   else if(action==='switchMode')globalThis.lmEntry?.switchMode()
+   else if(action==='help'){
+     const {time,season,weather}=this.state
+     globalThis.lmEntry?.help({place:this.place,season,weather,light:time})
+   }
    else if(action==='close')this.panel(null)
    else if(action==='defaultView')this.player.field(null,false,true)
    else if(action==='photo'){
@@ -170,7 +181,7 @@ export class Interface{
    }
  }
  hotkey(code,e){
-   if(!this.state.ready)return false
+   if(!this.state.ready||globalThis.lmEntry?.open)return false
    if(code==='Escape'){
      if(this.panelName)this.panel(null)
      else if(this.hud.hidden)this.hud.hidden=false
@@ -184,7 +195,7 @@ export class Interface{
    if(code==='KeyP'){this.act('photo');return true}
    return false
  }
- canMove(){return this.state.ready&&!this.panelName&&!this.album?.active}
+ canMove(){return this.state.ready&&!this.panelName&&!this.album?.active&&!globalThis.lmEntry?.open}
  notice(s){
    const el=$('notice')
    if(!el)return
@@ -208,7 +219,7 @@ export class Interface{
    this.audio.tick(q,this.env.air)
    if(this.take){
      this.take=false
-     const file='鹿鸣四季-'+$('here').textContent+'-'+seasons[this.state.season]+'-'+new Date().toISOString().slice(0,19).replaceAll(':','-')+'.png'
+     const file='鹿鸣四季-'+$('here').textContent+'-'+seasons[this.state.season]+'-'+new Date().toISOString().slice(0,19).replace(/:/g,'-')+'.png'
      $('campus').toBlob(blob=>{
        if(!blob){this.notice('暂时无法保存照片');return}
        const link=document.createElement('a')
@@ -227,6 +238,11 @@ export class Interface{
      for(const d of this.index.landmarks){
        const delta=Math.hypot(q.feet[0]-d.position[0],3.75*(q.feet[1]-d.position[1]),q.feet[2]-d.position[2])
        if(delta<best){best=delta;target=d}
+     }
+     if(best<22&&this.place!==target.id){
+       this.place=target.id
+       const {season,time,weather}=this.state
+       globalThis.lmEntry?.at(this.place,season,time,weather)
      }
      $('here').textContent=q.flying&&q.feet[1]>29?'校园上空':best>50?'校园漫游':best>13?target.label+'附近':target.label
    }

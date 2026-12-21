@@ -1,3 +1,4 @@
+import { requestBytes } from './network.js'
 import * as T from 'three/webgpu'
 import { rainfallWaves } from './climate.js'
 import { Fn, If, uniform, texture, vec2, vec3, vec4, float, dot, mix, abs, max, min, pow, smoothstep, step, fract, sin, cos, normalize,
@@ -5,9 +6,7 @@ import { Fn, If, uniform, texture, vec2, vec3, vec4, float, dot, mix, abs, max, 
 import {unpack} from '../../webdata/decode.mjs'
 
 export async function lakeMaps(){
- const response=await fetch('art/lake.bin')
- if(!response.ok)throw Error('岸线与涟漪 '+response.status)
- const bits=await unpack(await response.arrayBuffer())
+ const bits=await unpack(await requestBytes('art/lake.bin'))
  if(bits.length!==256*256*4+384*704)throw Error('岸线尺寸不符')
  const slopes=new T.DataTexture(bits.subarray(0,262144),256,256,T.RGBAFormat)
  const banks=new T.DataTexture(bits.subarray(262144),384,704,T.RedFormat)
@@ -87,7 +86,7 @@ export function mirror(renderer,scene,mobile,pavement=null){
    const moved=last.distanceToSquared(eye)>.000086||rotation.angleTo(camera.quaternion)>.0035||Math.abs(camera.fov-zoom)>.05
    if(site===active&&!force&&Math.abs(level.value-site.y)<.01){
      if(!moved && now-tick<(site===bounds[0]?98:490))return
-     if(now-tick<(low?65:full?13:pavement?37:23))return
+     if(now-tick<(world.efficient?105:low?65:full?13:pavement?37:23))return
    }
    const height=site.y
    camera.getWorldDirection(direction)
@@ -118,7 +117,7 @@ export function mirror(renderer,scene,mobile,pavement=null){
    projection.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
    renderer.getDrawingBufferSize(size)
    const scale=pavement?Math.min(low?.273:full?.55:.38,(low?422:full?925:701)/Math.max(size.x,size.y)):
-     Math.min(low?.38:full?.82:.565,(low?484:full?1536:980)/Math.max(size.x,size.y))
+     Math.min(world.efficient?.31:low?.38:full?.82:.565,(world.efficient?336:low?484:full?1536:980)/Math.max(size.x,size.y))
    rt.setSize(Math.max(8,Math.round(size.x*scale)),Math.max(8,Math.round(size.y*scale)))
    if(street&&(street.width!==rt.width||street.height!==rt.height)){
      street.setSize(rt.width,rt.height)
@@ -221,4 +220,3 @@ export function water(maps,env){
  m.colorNode=mix(tint,env.horizon,max(smooth(87,390,dist).mul(.76),env.air.haze.mul(smooth(3,78,dist))))
  return m
 }
-

@@ -1,5 +1,8 @@
+import { compact, embedded, viewport } from './device.js'
+import { requestBytes } from './network.js'
 import * as T from 'three/webgpu'
 import { decodeIndex } from '../../webdata/decode.mjs'
+import { visibleCampus } from './visibility.js'
 import { printView } from './post.js'
 import { Visitor } from './controller.js'
 import { adminWest } from './bearings.js'
@@ -15,17 +18,27 @@ import { Interface } from './interface.js'
 import { keepsakes } from './keepsakes.js'
 
 const $=id=>document.getElementById(id)
-const root=$('campus'), params=new URLSearchParams(location.search)
-const mobile=matchMedia('(pointer:coarse)').matches||innerWidth<780
+let root=$('campus')
+const params=new URLSearchParams(location.search)
+const client=globalThis.lmEntry
+const compatible=params.get('compat')==='1'
+const mobile=compact||compatible
+client?.start()
+viewport()
+window.visualViewport?.addEventListener('resize',viewport)
+window.visualViewport?.addEventListener('scroll',viewport)
+document.addEventListener('focusin',viewport)
+document.addEventListener('focusout',()=>requestAnimationFrame(viewport))
 const boot=performance.now()
 let died=false
 function invalid(error){
  if(died)return
  died=true
  console.error(error)
+ if(client){client.fail(error);return}
  $('loader').hidden=false
  $('stage').textContent='校园加载遇到问题'
- $('fault').textContent=error.message||String(error)
+ $('fault').textContent=error?.message||String(error)
  $('retry').hidden=false
 }
 addEventListener('unhandledrejection',e=>invalid(e.reason))
@@ -36,27 +49,56 @@ async function tour(){
  const ratio=()=>innerWidth/Math.max(1,innerHeight)
  const camera=new T.PerspectiveCamera(74,ratio(),.072,820)
  const scene=new T.Scene()
- const forceWebGL=params.get('renderer')==='webgl'||!navigator.gpu
- const renderer=new T.WebGPURenderer({canvas:root,antialias:!mobile,powerPreference:'high-performance',forceWebGL,alpha:false,reversedDepthBuffer:!forceWebGL})
+ async function makeRenderer(forceWebGL){
+   const settings={canvas:root,antialias:!mobile,powerPreference:'high-performance',forceWebGL,alpha:false,reversedDepthBuffer:!forceWebGL}
+   if(compatible)settings.outputBufferType=T.UnsignedByteType
+   const device=new T.WebGPURenderer(settings)
+   let timeout
+   try{
+     await Promise.race([device.init(),new Promise((_,reject)=>{
+       timeout=setTimeout(()=>reject(Error('图形设备响应超时')),forceWebGL?16000:8000)
+     })])
+   }finally{clearTimeout(timeout)}
+   device.onDeviceLost=()=>invalid(Error('图形设备连接已中断'))
+   return device
+ }
+ async function openRenderer(){
+   const gl=compatible||params.get('renderer')==='webgl'||!navigator.gpu
+   try{return await makeRenderer(gl)}
+   catch{
+     // A canvas that briefly acquired WebGPU cannot be reused for WebGL.
+     if(!gl){
+       const replacement=root.cloneNode(false)
+       root.replaceWith(replacement)
+       root=replacement
+       try{return await makeRenderer(true)}catch{}
+     }
+     throw Error('当前浏览器无法启动 WebGL 2 或 WebGPU')
+   }
+ }
  const state={time:1,season:0,weather:0,stopped:false,backend:'',ready:false,first:0}
- renderer.toneMapping=T.NeutralToneMapping
- renderer.outputColorSpace=T.SRGBColorSpace
  const setProgress=(title,progress)=>{
-   $('stage').textContent=title
+   if(died)return
+   client?.progress(title,progress)
+   if($('stage').textContent!==title)$('stage').textContent=title
    $('meter').style.width=(progress*100)+'%'
  }
- const readIndex=async()=>{
-   const r=await fetch('./data/index.json.gz')
-   if(!r.ok)throw Error('校园索引 '+r.status)
-   const data=await decodeIndex(await r.arrayBuffer())
-   return data
- }
+ const readIndex=async()=>decodeIndex(await requestBytes(client?.index||'./data/index.json.gz'))
  setProgress('正在读取校园地图',.03)
- const [index]=await Promise.all([readIndex(),renderer.init()])
+ const [index,renderer]=await Promise.all([readIndex(),openRenderer()])
+ if(died)return
+ renderer.toneMapping=T.NeutralToneMapping
+ renderer.outputColorSpace=T.SRGBColorSpace
  state.backend=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2'
+ // Many in-app WebViews present a high-density screen but a limited GPU.
+ // Keep CSS controls at native size. Only shrink the drawing buffer.
+ const efficient=compatible||(mobile&&(embedded||!renderer.backend.isWebGPUBackend)&&params.get('quality')!=='full')
+ const high=compatible?1:efficient?1.22:mobile?1.58:1.65
+ let density=efficient?Math.min(high,1.06):high
  const resize=()=>{
-   const cap=mobile?1400000:2750000
-   const pixelRatio=Math.min(window.devicePixelRatio,mobile?1.58:1.65,Math.sqrt(cap/(innerWidth*innerHeight)))
+   if(innerWidth<1||innerHeight<1)return
+   const cap=compatible?410000:efficient?630000:mobile?1400000:2750000
+   const pixelRatio=Math.min(window.devicePixelRatio||1,density,Math.sqrt(cap/(innerWidth*innerHeight)))
    renderer.setPixelRatio(pixelRatio)
    renderer.setSize(innerWidth,innerHeight,false)
    camera.aspect=ratio()
@@ -66,30 +108,51 @@ async function tour(){
  camera.coordinateSystem=renderer.coordinateSystem
  camera.updateProjectionMatrix()
  setProgress('正在铺设地面与光照',.105)
- const regions=new Sections(index,mobile)
  const entry=params.get('place')==='admin-west'?adminWest:undefined
  const wanted=entry?.place??Number(params.get('place')??48)
  const place=index.landmarks[wanted]?wanted:48
- const requested=params.get('quality')
+ const regions=new Sections(index,mobile,efficient,place)
+ const requested=compatible?'small':params.get('quality')
  const quality=['small','balanced','full'].includes(requested)?requested:(mobile?'small':'balanced')
  const season=Math.min(3,Math.max(0,parseInt(params.get('season'))||0))
- const resources=assets(index,mobile,f=>setProgress('正在铺设地面与光照',.105+.26*f))
+ const resources=assets(index,mobile,f=>setProgress('正在铺设地面与光照',.105+.26*f),efficient)
  regions.prepare(place,quality,season,entry?.position).catch(()=>{})
  const textures=await resources
- const env=environment(renderer,scene,textures,mobile)
+ const env=environment(renderer,scene,textures,mobile,efficient)
+ env.efficient=efficient
  env.mirror=mirror(renderer,scene,mobile)
  env.pavement=mirror(renderer,scene,mobile,env)
  env.family=swans()
  env.particles=precipitation(scene,env,mobile)
  const mat=finishes(textures,env)
  const finalPass=printView(renderer,scene,camera,mobile)
+ const drawView=efficient?visibleCampus(renderer,camera,finalPass):finalPass.render
  const ui=new Interface(index,state)
  const world=new Regions(scene,index,mat,mobile,msg=>ui.notice(msg),env.lodTime)
+ world.efficient=efficient
+ world.snorm=efficient&&!renderer.backend.isWebGPUBackend
  world.onFatal=invalid
  const player=new Visitor(camera,root,index,world,ui)
  world.regions=regions
  world.quality=quality
  let last=performance.now(),count=0,ema=0,frames=0
+ let nextCheck=0,slow=0,elapsed=0,samples=0
+ function adaptPixels(now,delta){
+   if(now<nextCheck||delta>.55||delta<.002)return
+   samples++
+   elapsed+=delta
+   if(delta>.039)slow++
+   if(elapsed<1.65||samples<10)return
+   const before=density
+   if(slow>samples*.24||elapsed/samples>.038)density=Math.max(.78,density-.16)
+   else if(slow<=samples*.025&&elapsed/samples<.020)density=Math.min(high,density+.08)
+   if(Math.abs(before-density)>.01){
+     resize()
+     world.dirty=true
+     nextCheck=now+(before<density?4200:1800)
+   }
+   slow=elapsed=samples=0
+ }
  function jump(place,arrival){
    player.teleport(place,arrival)
    world.startup=true;world.ready=false
@@ -97,12 +160,14 @@ async function tour(){
    $('loader').hidden=false
    setProgress('正在前往'+index.landmarks[place].label,.376)
    ui.location(place)
+   client?.at(place,state.season,state.time,state.weather)
  }
  function weather(time,season,sky=state.weather){
    state.weather=sky
    state.time=time
    state.season=season
    env.change(time,season,sky)
+   client?.at(ui.place??player.id??place,season,time,sky)
    world.seasonTo(season)
    env.sun.shadow.needsUpdate=true
  }
@@ -112,7 +177,9 @@ async function tour(){
  ui.album=album
  jump(place,entry)
  addEventListener('resize',()=>{
+   viewport()
    const portrait=camera.aspect<.85
+   if(portrait!==(ratio()<.85))player.resetInput()
    resize()
    if(album?.active)album.fit()
    else if(portrait!==(camera.aspect<.85)||!player.customFov)player.adapt()
@@ -145,17 +212,20 @@ async function tour(){
    }
    try{
      finalPass.render()
-     env.mirror.update(camera,world,true,now,warm!=='off')
+     if(!efficient)env.mirror.update(camera,world,true,now,warm!=='off')
    }finally{
      for(const mesh of touched)mesh.frustumCulled=true
    }
  }
  function paint(now){
    if(died)return
-   if(document.hidden){last=now;requestAnimationFrame(paint);return}
+   if(document.hidden||client?.open){last=now;requestAnimationFrame(paint);return}
    const delta=Math.max(.00001,(now-last)/1000),dt=Math.min(.065,delta)
    last=now
-   if(!state.stopped&&state.ready&&!ui.panelName&&!album?.active)player.tick(dt)
+   if(!state.stopped&&state.ready&&!ui.panelName&&!album?.active){
+     player.tick(dt)
+     if(mobile)adaptPixels(now,delta)
+   }
    if(!state.stopped)env.clock.value+=dt
    const start=bench?performance.now():0
    const transition=world.exchange.tick(state.stopped?0:dt)
@@ -167,6 +237,7 @@ async function tour(){
    env.turf.value.set(camera.position.x,camera.position.y,camera.position.z,plan.grassRange)
    env.family.update(state.ready&&!state.stopped?dt:0,camera,world.shown)
    if(!state.ready){
+     if(died)return
      setProgress(album?.active?'正在对焦':'正在前往'+index.landmarks[player.id].label,.376+world.progress*.595)
      if(world.ready&&interiorsReady){
        if(!album?.active)player.tick(0)
@@ -175,8 +246,12 @@ async function tour(){
        env.update(camera,true)
        env.particles.update()
        arrive(now)
+       if(died)return
        $('loader').hidden=true
+       client?.ready()
        state.first=performance.now()-boot
+       nextCheck=performance.now()+900
+       slow=elapsed=samples=0
        ui.arrived()
      }
    }
@@ -187,12 +262,12 @@ async function tour(){
        camera.updateMatrixWorld()
        const changed=world.changed||env.sun.shadow.needsUpdate
        const ready=bench?performance.now():0
-       env.pavement.update(camera,world,changed,now)
+       if(!efficient)env.pavement.update(camera,world,changed,now)
        const glass=bench?performance.now():0
        env.mirror.update(camera,world,changed,now)
        world.changed=false
        const water=bench?performance.now():0
-       finalPass.render()
+       drawView()
        if(bench){
          const end=performance.now()
          if(end-start>16||delta>.035){
@@ -208,7 +283,7 @@ async function tour(){
    requestAnimationFrame(paint)
  }
  if(__QA__){
-   window.tour={variants,marks,Raycaster:T.Raycaster,player,state,world,finalPass,camera,scene,env,mat,ui,jump,weather,renderer,info:()=>({
+   window.tour={drawView,variants,marks,Raycaster:T.Raycaster,player,state,world,finalPass,camera,scene,env,mat,ui,jump,weather,renderer,info:()=>({
      ...state,sheltered:env.air.sheltered,activeWeather:env.air.mode,particles:env.particles.systems.map(v=>v.mesh.visible?v.count:0),count,frames,fov:camera.fov,mirror:env.mirror.shots,pavement:env.pavement.shots,ms:+(1000*ema).toFixed(2),eye:camera.position.toArray(),yaw:player.yaw,pitch:player.pitch,travelled:player.travelled,
      calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles,
      mem:renderer.info.memory,geom:Math.round(world.dataBytes/1e6),loaded:world.loaded.size,

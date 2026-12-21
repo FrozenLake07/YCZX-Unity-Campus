@@ -46,6 +46,11 @@ function classroom(maps,env,base){
  const raised=select(top,edge.mul(.939),hit.g.mul(match).mul(.699))
  const lower=hit.a.mul(.469).mul(one.sub(smoothstep(.03,.112,h)))
  const depth=raised.mul(range(h,.12,1.53)).add(lower).mul(smoothstep(.47,.82,n.y)).mul(wall).mul(cabin)
+ if(env.efficient){
+   const ao=one.sub(depth)
+   const light=base.mul(vec3(.97,1.014,1.086)).mul(n.y.mul(.114).add(.225).add(windowLight.mul(.233)))
+   return {contact:ao,radiance:light.mul(cabin)}
+ }
  const travel=float(3.112).sub(h).div(max(ray.y,.1))
  const alongRay=ray.z.negate().mul(side)
  const source=vec2(x,across).add(vec2(ray.x,alongRay).mul(travel))
@@ -165,6 +170,17 @@ function foyerContact(atlas){
  })()
 }
 export function indoor(maps,env,base){
+ if(env.efficient){
+   const a=classroom(maps,env,base)
+   const west=wide(p.x,-137.,-21.,21).mul(wide(p.z,138.,173.,5.1)).mul(one.sub(smoothstep(1.73,7.8,p.y)))
+   const shade=west.mul(smoothstep(4.25,9.11,abs(p.z.sub(154.92))).mul(.487).add(.16))
+   const floor=wide(p.x,-40.,3.,10).mul(wide(p.z,146.97,162.71,2.25)).mul(one.sub(smoothstep(-.24,.02,p.y)))
+   const tint=mix(vec3(1),vec3(1.959,2.106,2.361),select(tag.equal(2),floor,0))
+   const reading=wide(p.x,29.,53.,2).mul(wide(p.z,36.,63.,2)).mul(smoothstep(10.,12.,p.y))
+   const gallery=wide(p.x,-22.,71.,3).mul(wide(p.z,39.,84.,2)).mul(one.sub(smoothstep(3.7,4.,p.y)))
+   const bounce=base.mul(reading.mul(.42).add(gallery.mul(.36)))
+   return {contact:a.contact.mul(one.sub(shade)),tint,radiance:a.radiance.add(bounce)}
+ }
  const a=classroom(maps,env,base),b=study(maps,env,base)
  const c=stacks(maps,env,base)
  const edge=abs(p.z.sub(154.92))

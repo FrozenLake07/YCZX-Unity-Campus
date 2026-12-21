@@ -1,3 +1,4 @@
+import { gesture } from './device.js'
 import * as T from 'three/webgpu'
 import { player } from '../../webdata/collision.mjs'
 import { Yaws, Pitch } from './bearings.js'
@@ -78,24 +79,22 @@ export class Visitor{
     document.addEventListener('mousemove',e=>{
       if(document.pointerLockElement===canvas&&actions.canMove())this.look(e.movementX,e.movementY,.125)
     })
-    canvas.addEventListener('pointerdown',e=>{
-      if(!actions.canMove()||document.pointerLockElement||this.drag||e.button!==0)return
-      canvas.focus({preventScroll:true})
-      this.drag={id:e.pointerId,x:e.clientX,y:e.clientY}
-      canvas.setPointerCapture(e.pointerId)
+    this.stopLook=gesture(canvas,(id,x,y,kind)=>{
+      if(!actions.canMove()||document.pointerLockElement||this.drag)return false
+      if(kind!=='touch')canvas.focus({preventScroll:true})
+      this.drag={id,x,y}
       canvas.classList.add('dragging')
-    })
-    canvas.addEventListener('pointermove',e=>{
+    },(id,x,y,kind)=>{
       const tap=this.drag
-      if(tap?.id!==e.pointerId||!actions.canMove())return
-      this.look(e.clientX-tap.x,e.clientY-tap.y,e.pointerType==='touch'?.21:.169)
-      tap.x=e.clientX;tap.y=e.clientY
-    })
-    canvas.addEventListener('lostpointercapture',e=>{
-      if(e.pointerId===this.drag?.id){this.drag=null;canvas.classList.remove('dragging')}
+      if(tap?.id!==id||!actions.canMove())return
+      this.look(x-tap.x,y-tap.y,kind==='touch'?.21:.169)
+      tap.x=x;tap.y=y
+    },()=>{
+      this.drag=null
+      canvas.classList.remove('dragging')
     })
     canvas.addEventListener('dblclick',e=>{
-      if(e.pointerType!=='touch'&&actions.canMove()&&!document.pointerLockElement)this.lock()
+      if(e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents&&actions.canMove()&&!document.pointerLockElement)this.lock()
     })
     canvas.addEventListener('wheel',e=>{
       if(!actions.canMove()||e.ctrlKey||e.metaKey)return
@@ -107,23 +106,31 @@ export class Visitor{
   }
   joystick(pad){
     if(!pad)return
-    const steer=e=>{
-      if(e.pointerId!==this.pad)return
-      const frame=pad.getBoundingClientRect(),r=frame.width*.32
-      this.touch.set((e.clientX-frame.left-frame.width/2)/r,(frame.top+frame.height/2-e.clientY)/r).clampLength(0,1)
+    let bounds
+    const steer=(id,x,y)=>{
+      if(id!==this.pad)return
+      const frame=bounds||=pad.getBoundingClientRect(),r=Math.max(1,frame.width*.32)
+      this.touch.set((x-frame.left-frame.width/2)/r,(frame.top+frame.height/2-y)/r).clampLength(0,1)
       pad.firstElementChild.style.transform='translate('+this.touch.x*r+'px,'+(-this.touch.y*r)+'px)'
     }
-    pad.addEventListener('pointerdown',e=>{
-      if(!this.actions.canMove())return
-      pad.setPointerCapture(e.pointerId);this.pad=e.pointerId;steer(e)
+    addEventListener('resize',()=>{bounds=null})
+    this.stopPad=gesture(pad,(id,x,y)=>{
+      if(!this.actions.canMove())return false
+      bounds=null
+      this.pad=id
+      steer(id,x,y)
+    },steer,()=>{
+      this.pad=null
+      this.touch.set(0,0)
+      this.velocity.set(0,0)
+      pad.firstElementChild.style.transform=''
     })
-    pad.addEventListener('pointermove',steer)
-    pad.addEventListener('lostpointercapture',()=>{this.pad=null;this.touch.set(0,0);pad.firstElementChild.style.transform=''})
   }
   async lock(){
     try{await this.canvas.requestPointerLock()}catch{this.actions.notice('可以按住画面拖动视角')}
   }
   resetInput(){
+    this.stopPad?.();this.stopLook?.()
     this.keys.clear();this.velocity.set(0,0);this.touch.set(0,0);this.rise=0
     this.drag=null;this.pad=null;this.canvas.classList.remove('dragging')
   }

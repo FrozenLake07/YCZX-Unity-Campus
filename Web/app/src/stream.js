@@ -7,6 +7,7 @@ import {attachGate,writeGate,Exchange} from './transition.js'
 import { site } from './boulevard.js'
 import { stretchCards } from '../../webdata/avenue.mjs'
 import { prepare } from './surface.js'
+import { Decoders } from './decoders.js'
 
 function same(a,b){
  if(a===b)return true
@@ -18,7 +19,7 @@ function make(draw,mat){
  const g=new T.BufferGeometry()
  const {position,normal,surface,rgb,matrices,index}=draw
  g.setAttribute('position',new T.BufferAttribute(position,3))
- g.setAttribute('normal',new T.BufferAttribute(normal,3))
+ g.setAttribute('normal',new T.BufferAttribute(normal,3,normal instanceof Int16Array))
  g.setAttribute('survey',new T.BufferAttribute(surface,4))
  // 4 bytes per vertex also aligns to GPU vertex strides on WebGPU.
  const tint=new Uint8Array(position.length/3*4)
@@ -26,6 +27,12 @@ function make(draw,mat){
    tint[i]=rgb[j];tint[i+1]=rgb[j+1];tint[i+2]=rgb[j+2];tint[i+3]=draw.crownHeight?.[i]??255
  }
  g.setAttribute('pigment',new T.BufferAttribute(tint,4,true))
+ // The immutable source is no longer needed once these bytes are interleaved.
+ // Distant cards still use their source when splitting the canopy.
+ if(draw.layer!==5&&draw.layer!==6&&draw.kind!=='swan'){
+   draw.rgb=null
+   draw.crownHeight=null
+ }
  attachGate(g,draw)
  const mobileCards=draw.layer===5||draw.layer===6
  const indices=new T.BufferAttribute(mobileCards?index.slice():index,1)
@@ -47,6 +54,8 @@ function make(draw,mat){
  o.name=draw.kind+'_'+draw.layer
  o.userData.skipMirror=draw.layer===4||draw.layer===28
  o.userData.roomOnly=draw.layer>=21&&draw.layer<=25
+ if(draw.blocks)o.userData.blocks=draw.blocks
+ if(matrices&&draw.layer!==28&&index.length>450)o.userData.batch=draw.layer
  o.userData.faces=index
  return o
 }
@@ -98,7 +107,6 @@ export class Regions{
   pending=new Set()
   pool=new Map()
   cache=new Map()
-  work=[]
   shown=new Set()
   failures=new Map()
   retryAt=new Map()
@@ -118,12 +126,7 @@ export class Regions{
     this.quality=mobile?'small':'balanced'
     this.season=0
     this.maxActive=mobile?6:12
-    for(let i=0;i<(mobile?2:4);i++){
-      const w=new Worker(new URL('./decode.js',import.meta.url),{type:'module'})
-      w.onmessage=({data})=>this.done(data)
-      w.onerror=e=>this.report(e.message||'分块工作线程无法启动')
-      this.work.push(w)
-    }
+    this.decoders=new Decoders(mobile?2:4,data=>this.done(data))
   }
   drop(url){
     const item=this.cache.get(url)
@@ -158,7 +161,8 @@ export class Regions{
       this.retryAt.set(url,performance.now()+delay)
       setTimeout(()=>{this.dirty=true},delay+12)
       if(n===3)this.report('有一小部分景物正在重新加载')
-      if(n===6&&this.startup)this.onFatal?.(new Error('场景数据未能完整读入，请检查本地服务后重试。'+error))
+      if(n>=4&&this.startup&&this.plan?.wanted.some(e=>e.url===url))
+        this.onFatal?.(new Error('场景数据未能完整读入，请检查网络后重试。'+error))
     }else{
       this.totalBytes+=task.bytes
       this.transfers++
@@ -177,8 +181,8 @@ export class Regions{
     const url=entry.url, id=++this.generation
     this.pending.add(url)
     this.pool.set(url,{id,bytes:entry.bytes,kind:entry.kind})
-    const worker=this.work[id%this.work.length]
-    this.regions.transfer(worker,{id,url,season:0}).catch(e=>this.done({id,url,error:e.message}))
+    this.regions.payload(entry).then(payload=>this.decoders.send({id,url,season:0,payload,compact:this.efficient,snorm:this.snorm}))
+      .catch(e=>this.done({id,url,error:e.message||'场景读取失败'}))
   }
   select(camera,force=false){
     const time=performance.now()
@@ -191,9 +195,10 @@ export class Regions{
     this.previous.copy(camera.position)
     const mobile=this.quality==='small'
     const options={
-      continuous:true,previous:this.plan,mobile,quality:this.quality,foundation:true,
+      continuous:true,previous:this.plan,mobile,compact:this.efficient,quality:this.quality,foundation:true,
+      prefetch:!this.startup,
       loaded:this.loaded,pending:this.pending,season:this.season,
-      maxRequests:Math.max(0,this.maxActive-this.pending.size),
+      maxRequests:Math.max(0,(this.startup?12:this.maxActive)-this.pending.size),
       requestBytes:6000000,canRequest:url=>!this.retryAt.has(url)||time>=this.retryAt.get(url)
     }
     const plan=this.plan=schedule(this.index,camera.position,options)
@@ -237,7 +242,7 @@ export class Regions{
     for(const m of this.shown)if(!current.has(m)){m.removeFromParent();if(m.castShadow||!m.userData.skipMirror)changed=true}
     this.shown=current
     this.changed=this.changed||changed
-    const max= (this.mobile?235:576)*1048576
+    const max=(this.efficient?160:this.mobile?235:576)*1048576
     const evict=[]
     let need=0,missing=0
     for(const e of plan.wanted){

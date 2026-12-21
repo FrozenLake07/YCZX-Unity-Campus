@@ -1,3 +1,4 @@
+import { requestBytes } from './network.js'
 import * as T from 'three/webgpu'
 import { uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, abs, max, min, step,
          dot, sin, cos, positionWorld, normalWorldGeometry, cameraPosition, normalize, reflect,
@@ -17,9 +18,7 @@ const roofCoord=p=>p.xz.mul(vec2(1/512,-1/512)).add(vec2(.5,.59375))
 const surfaceHeight=t=>t.mul(63.75).sub(8)
 
 export async function shelterAtlas(){
- const res=await fetch('./art/shelter.bin')
- if(!res.ok)throw Error('屋檐数据 '+res.status)
- const pixels=await unpack(await res.arrayBuffer())
+ const pixels=await unpack(await requestBytes('art/shelter.bin'))
  if(pixels.length!==2048*2048*4)throw Error('屋檐数据大小异常')
  const field=new T.DataTexture(pixels,2048,2048,T.RGBAFormat)
  field.minFilter=field.magFilter=T.NearestFilter
@@ -117,6 +116,15 @@ export function surfaceWeather({env,maps,tag,base,sky,roughness,grit,leaf}){
  const snow=air.snow.mul(smoothstep(.31,.93,facing))
  const viewDir=cameraPosition.sub(p),d=length(viewDir).max(.012)
  const eye=viewDir.div(d)
+ if(env.efficient){
+   // The compact pass reads the same roof mask. Approximate the sky reflection
+   // without a separate mirrored street camera or its per-pixel ripple taps.
+   const cover=snow.mul(dryIndoors).mul(select(leaf,.51,select(street,.24,select(walk,.48,.8))))
+   const wetness=wet.mul(hard)
+   const paint=mix(base.mul(one.sub(wet.mul(select(street,.27,.16)))),vec3(.71,.8,.86).mul(grit.add(.99)),cover)
+   const glint=one.sub(abs(dot(eye,normalWorldGeometry)).saturate()).pow(3)
+   return {base:paint,roughness:mix(roughness,float(.29),wetness),radiance:env.horizon.mul(glint).mul(wetness).mul(.16)}
+ }
  const grain=texture(maps.bank,p.xz.mul(.112)).depth(0).g
  const speckle=texture(maps.bank,p.xz.mul(.692).add(.315)).depth(0).r
  const variation=grain.mul(2.22).add(grit.mul(.54)).add(speckle.sub(.167).mul(.86))

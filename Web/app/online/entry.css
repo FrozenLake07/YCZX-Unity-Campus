@@ -1,0 +1,69 @@
+/* This UI is self-contained so the help remains usable if the 3D module,
+   workers, WebGL, or any external styles fail to load in an in-app view. */
+#loader,#support,#postcards{--paper:#f3f3e9;--teal:#19533e;--line:#d5ded2;color:#163d31}
+#loader a,#support a,#postcards a{text-decoration:none;color:inherit}
+#loader{justify-content:center;padding:20px 16px;overflow:auto}
+#loader .intro{margin:auto}
+#loader h1{letter-spacing:.14em;margin:.5em 0 1.05em .14em}
+#loader .progress{width:208px;margin:auto;height:4px}
+#meter{width:1%;background:var(--teal)}
+#stage{font-size:14px;font-variant-numeric:tabular-nums;color:#526a5e}
+#entry-tools{position:absolute;left:15px;right:15px;bottom:16px;bottom:max(16px,env(safe-area-inset-bottom));font-size:14px}
+#entry-tools button,#entry-tools a,#cards-help,#normal-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 13px;font-size:14px;font-weight:550;color:#255946}
+#entry-note,.help-body p,#postcards footer p{font-size:14px;color:#50675b;line-height:1.7;margin:0}
+#entry-tools i{border-left:1px solid #abbcaf}
+#support,#postcards{position:fixed;z-index:1200;inset:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--paper);padding:18px 20px;padding:max(18px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));display:flex;flex-direction:column}
+#support{z-index:1300}
+.help-body{margin:auto;max-width:446px;width:100%}
+#support header,#postcards header,#postcards figcaption,#postcards footer,.help-logo{display:flex;align-items:center;justify-content:space-between}
+.help-logo{font:600 19px/1.2 STSong,SimSun,serif;letter-spacing:.1em;justify-content:flex-start}
+.help-logo img{margin-right:10px}
+#support-close{border-radius:50%;width:44px;height:44px;font-size:27px;line-height:1;background:#e4eade}
+#support h2{margin:30px 0 11px;font-size:25px;line-height:1.3;letter-spacing:.025em}
+#support .help-options{display:flex;gap:9px;margin:20px 0 22px}
+#support .help-options a,#copy-link,#postcards #visit{display:flex;align-items:center;justify-content:center;min-height:48px;background:var(--teal);color:#fff;flex:1;border-radius:24px;font-size:15px;font-weight:550;text-align:center}
+#support .help-options #preview-link{background:#e1e9dd;color:var(--teal)}
+.help-share{padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#support h3{font-size:17px;margin:0 0 7px}
+#copy-link{background:transparent;color:var(--teal);border:1px solid #97ab9a;width:100%;margin-top:14px;min-height:44px}
+#address{width:100%;font-size:16px;background:#fff;border-radius:9px;padding:10px 8px;margin-top:9px;user-select:text;-webkit-user-select:text}
+#copy-note{font-size:13px;text-align:center;line-height:1.65;color:#2a6550}
+#copy-note:not(:empty){margin-top:8px}
+#requirements summary{padding:16px 0;font-weight:550;font-size:15px;cursor:pointer}
+#requirements p{margin:0 0 11px}
+#support #normal-link{display:flex;padding:0;width:100%;text-align:center}
+#support[data-state=error] #support-title{color:#823c24}
+#postcards{padding-inline:clamp(14px,4vw,50px)}
+#postcards header,#postcards figure,#postcards footer{width:100%;max-width:1000px;margin-inline:auto}
+#postcards header{margin-bottom:14px}
+#postcards #cards-help{padding:0 8px}
+#postcards figure{margin-block:auto}
+#postcards .photo-wrap{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:16px;background:#e1e8db;touch-action:pan-y;aspect-ratio:16/9}
+#campus-image{display:block;width:100%;height:auto;object-fit:cover}
+#image-failed{font-size:13px;color:#8b4732;position:absolute;padding:5px;background:#fff}
+#postcards figcaption{margin:20px 0}
+#card-count{font-size:12px;color:#567161;letter-spacing:.07em;font-variant-numeric:tabular-nums}
+#postcards h2{font:600 26px/1.3 STSong,SimSun,serif;margin:4px 0 0;letter-spacing:.045em}
+#postcards figcaption button{width:48px;height:48px;border-radius:50%;border:1px solid #b4c4b7;font:normal 30px/1 system-ui;padding-bottom:6px;margin-left:7px}
+#postcards footer{margin-top:14px}
+#postcards footer p{font-size:12px}
+#postcards #visit{flex:0 0 auto;padding:0 18px;min-height:45px}
+@media(max-height:450px){
+ #loader{flex-direction:row;gap:30px}
+ #loader .intro{margin:0}
+ #loader h1{font-size:27px;margin:.27em 0 .65em .15em}
+ #entry-tools{position:static;width:min(44vw,320px)}
+ #entry-note{font-size:13px}
+ #postcards header{margin-bottom:8px}
+ #postcards figure{display:flex;align-items:center;justify-content:center;gap:18px}
+ #postcards .photo-wrap{width:min(58vw,calc((100vh - 155px)*1.77778))}
+ #postcards figcaption{flex-direction:column;gap:14px;align-items:flex-start;margin:0}
+ #postcards #previous{margin-left:0}
+ #postcards h2{font-size:22px}
+ #postcards footer{margin-top:10px}
+}
+@media(max-width:360px){
+ #postcards footer p{max-width:110px}
+ #postcards h2{font-size:22px}
+ #support .help-options a{font-size:14px}
+}

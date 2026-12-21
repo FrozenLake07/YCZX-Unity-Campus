@@ -210,6 +210,12 @@ function neighbourhood(index,p,options,cfg){
     tree:mobile?32:49,shrub:mobile?21:29,room:mobile?21:27,
     board:35,class:mobile?26:34,chalk:mobile?14:18,furnish:mobile?13:17
   }
+  if(mobile&&options.compact){
+    ranges.micro=10
+    ranges.detail=38
+    ranges.furnish=10
+    ranges.tree=27
+  }
   // Never split the seats and frames of a room, even at the edge of the
   // building. Ranges for the intermediate versions are independent of pitch.
   for(const group of groupsFor(index)){
@@ -219,7 +225,7 @@ function neighbourhood(index,p,options,cfg){
     // Cover network latency for a jog or a low flight. A dense flower bed
     // can span many compressed tiles, all switching on the same boundary.
     const flowers=name==="botany"||name==="lotus"
-    const pref=name==="tree"?9:name==="grass"?6:flowers?10:
+    const pref=mobile&&options.compact&&name==='micro'?4:name==="tree"?9:name==="grass"?6:flowers?10:
       name==="collision"?9:name==="shell"?18:9
     const old=previous?.get(e.key)
     const band=Math.min(5,r*.125)
@@ -232,6 +238,18 @@ function neighbourhood(index,p,options,cfg){
     const batches=new Map()
     const present=new Map()
     const add=(id,d)=>{
+      // Adjacent concrete floors overlap the spheres used for classroom
+      // furniture. Keep every room and promote the desk mesh on this floor.
+      let minimum=limit
+      if(options.compact&&mobile&&name==='class'&&group.length>1&&id>=0){
+        const c=e.centers, j=id*4
+        const vertical=Math.abs(p[1]-c[j+1]-1.17)
+        const across=Math.abs(p[0]-c[j])
+        const behind=Math.abs(p[2]-c[j+2])
+        const grace=old?.get(id)===0?.5:0
+        if(vertical>2.08+grace)minimum=2
+        else if(across>5.05+grace||behind>5.5+grace)minimum=1
+      }
       const before=old?.get(id)
       const limitM=reach!==r&&e.roots&&westRow(e.roots[id*2],e.roots[id*2+1])?reach:r
       if(d>limitM+(before!=null?band:0)){
@@ -241,7 +259,7 @@ function neighbourhood(index,p,options,cfg){
       let entry=last
       for(let level=0;level<group.length-1;level++){
         const candidate=group[level]
-        if(candidate.lod<limit)continue
+        if(candidate.lod<minimum)continue
         const edge=candidate.range*(mobile?.78:1)
         const grace=before!=null&&before<=candidate.lod?Math.min(2.5,edge*.18):0
         const ahead=flowers?(candidate.lod===0?(mobile?4:5.4):8):mobile?4.5:6
@@ -386,7 +404,7 @@ export function schedule(index, position, options = {}) {
   const keep = new Set([...wanted.map(e=>e.url), ...resident])
   // A small look-ahead ring has lower priority than an incomplete view.
   // No waiting on this ring to start walking. Cached tiles in it are pinned.
-  if(prime)for(const entry of prime.values()){
+  if(prime&&options.prefetch!==false)for(const entry of prime.values()){
     keep.add(entry.url)
     if(!loaded||loaded.has(entry.url)||pending?.has(entry.url))continue
     if(options.canRequest&&!options.canRequest(entry.url))continue

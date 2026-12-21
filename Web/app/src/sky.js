@@ -10,7 +10,7 @@ const settings=[
  [[ -.84,.31,.3],3.06,1.25,0xffcd99,0xc8d9ff,0xdcb9a1,0xffe2d4,.00645,.57],
  [[ -.82,.13,.5],.36,.71,0xffbf94,0xa5b8df,0x8887aa,0x7b869f,.0078,.14]
 ]
-export function environment(renderer,scene,maps,mobile){
+export function environment(renderer,scene,maps,mobile,efficient=false){
  const weather=climate(maps.shelter)
  const sun=new T.DirectionalLight()
  const sky=new T.HemisphereLight()
