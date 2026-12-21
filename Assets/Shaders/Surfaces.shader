@@ -1081,7 +1081,7 @@ SubShader {
         half fill=.349*ret*lateral*lateral+.041*ret;
         half stone=smoothstep(27.84,29.58,p.x)*(1.-smoothstep(29.61,30.053,p.x))*smoothstep(-50.8,-49.5,p.z);
         half hallFade=(1.-smoothstep(29.581,30.296,p.x))*smoothstep(-54.52,-54.026,p.z)
-           *(1.-smoothstep(14.54,14.985,p.x)*(1.-smoothstep(-50.868,-50.571,p.z)));
+           *(1.-smoothstep(14.922,15.092,p.x)*(1.-smoothstep(-50.868,-50.571,p.z)));
         half wash=(.207+.074*sky)*stone;
         half desk=(1.-smoothstep(1.40,5.60,abs(p.x+13.61)))*saturate(.37+.63*n.y);
         half glaze=(k==16||k==210)&&n.y>.98&&p.y<3.81?1.:0.;
@@ -1113,7 +1113,7 @@ SubShader {
     // Track heads wash the walls. The suspended circular fixture falls
     // off above the cabinets. Use the actual 45-degree boundary so that
     // neither exhibits nor warm light continue into the reading hall.
-    UNITY_BRANCH if(p.y>3.807 && p.y<7.36 && p.x>14.859 && p.x<35.925 &&
+    UNITY_BRANCH if(p.y>3.807 && p.y<7.36 && p.x>15.136 && p.x<35.925 &&
                   p.z> -59.305 && p.z< -42.925 && p.x-p.z<83.846 && (p.x>29.786||p.z< -50.872)){
         float2 delta=p.xz-float2(23.842,-53.064);
         float radius=length(delta);
@@ -1125,7 +1125,7 @@ SubShader {
         half east=smoothstep(29.415,30.45,p.x);
         half caseWall=(1.-smoothstep(.24,1.41,abs(p.z+50.983)))*(1.-east);
         half exhibit=max(caseWall,max(1.-smoothstep(.12,.95,min(abs(p.z+43.12),abs(p.z+59.06))),
-                                     1.-smoothstep(.1,.92,min(abs(p.x-15.11),abs(p.x-35.67)))));
+                                     1.-smoothstep(.1,.92,min(abs(p.x-15.387),abs(p.x-35.67)))));
         float s=abs(n.x)>.71?p.z:p.x;
         half beam=abs(frac((s-20.051)/.868+.5)-.5);
         half foot=1.-smoothstep(.08,.84,abs(p.y-5.982));

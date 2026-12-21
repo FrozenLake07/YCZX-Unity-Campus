@@ -195,7 +195,7 @@ export function indoor(maps,env,base){
 
 function foyerLight(env,base){
  const band=wide(p.x,-21.1,30.291,.57).mul(wide(p.z,42.56,54.515,.323)).mul(range(p.y,3.79,7.79))
-   .mul(one.sub(smoothstep(14.54,14.985,p.x).mul(smoothstep(50.571,50.868,p.z))))
+   .mul(one.sub(smoothstep(14.922,15.092,p.x).mul(smoothstep(50.571,50.868,p.z))))
  return Fn(()=>{
    const out=vec3(0).toVar()
    If(band.greaterThan(.001),()=>{
@@ -230,7 +230,7 @@ function foyerLight(env,base){
        out.addAssign(vec3(.912,.983,1.061).mul(spec.mul(strength).add(select(acrylic,.012,.003))))
      })
    })
-   const south=wide(p.z,53.70,59.628,.66).mul(wide(p.x,-14.44,15.248,.32)).mul(range(p.y,3.79,7.817))
+   const south=wide(p.z,53.70,59.628,.66).mul(wide(p.x,-14.44,15.525,.32)).mul(range(p.y,3.79,7.817))
    If(south.greaterThan(.001),()=>{
      const roof=smoothstep(7.32,7.57,p.y).mul(float(.43).sub(n.y.mul(.62)).saturate())
      const endPane=smoothstep(12.27,13.79,p.x.sub(.396).abs()).mul(n.x.abs().mul(.71).add(.29))
@@ -239,7 +239,7 @@ function foyerLight(env,base){
    })
    // Same boundary and fixture layout as the room in the source mesh.
    const sector=p.y.greaterThan(3.807).and(p.y.lessThan(7.36))
-     .and(p.x.greaterThan(14.859)).and(p.x.lessThan(35.925))
+     .and(p.x.greaterThan(15.136)).and(p.x.lessThan(35.925))
      .and(p.z.greaterThan(42.925)).and(p.z.lessThan(59.305)).and(p.x.add(p.z).lessThan(83.846))
      .and(p.x.greaterThan(29.786).or(p.z.greaterThan(50.872)))
    If(sector,()=>{
@@ -252,7 +252,7 @@ function foyerLight(env,base){
      const linear=one.sub(smoothstep(.24,1.41,abs(p.z.sub(50.983)))).mul(one.sub(smoothstep(29.415,30.45,p.x)))
      const exhibit=max(linear,one.sub(min(
        smoothstep(.12,.95,min(abs(p.z.sub(43.12)),abs(p.z.sub(59.06)))),
-       smoothstep(.1,.92,min(abs(p.x.sub(15.11)),abs(p.x.sub(35.67)))))))
+       smoothstep(.1,.92,min(abs(p.x.sub(15.387)),abs(p.x.sub(35.67)))))))
      const s=select(n.x.abs().greaterThan(.71),p.z.negate(),p.x)
      const beam=fract(s.sub(20.051).div(.868).add(.5)).sub(.5).abs()
      const foot=one.sub(smoothstep(.08,.84,abs(p.y.sub(5.982))))

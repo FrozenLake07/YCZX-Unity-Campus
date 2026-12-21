@@ -1,4 +1,4 @@
-import { compact, embedded, viewport } from './device.js'
+import { compact, embedded, viewport, view } from './device.js'
 import { requestBytes } from './network.js'
 import * as T from 'three/webgpu'
 import { decodeIndex } from '../../webdata/decode.mjs'
@@ -25,6 +25,8 @@ const compatible=params.get('compat')==='1'
 const mobile=compact||compatible
 client?.start()
 viewport()
+addEventListener('resize',viewport)
+addEventListener('pageshow',viewport)
 window.visualViewport?.addEventListener('resize',viewport)
 window.visualViewport?.addEventListener('scroll',viewport)
 document.addEventListener('focusin',viewport)
@@ -46,7 +48,7 @@ addEventListener('error',e=>{if(e.error)invalid(e.error)})
 $('retry').onclick=()=>location.reload()
 
 async function tour(){
- const ratio=()=>innerWidth/Math.max(1,innerHeight)
+ const ratio=()=>view.width/Math.max(1,view.height)
  const camera=new T.PerspectiveCamera(74,ratio(),.072,820)
  const scene=new T.Scene()
  async function makeRenderer(forceWebGL){
@@ -96,11 +98,11 @@ async function tour(){
  const high=compatible?1:efficient?1.22:mobile?1.58:1.65
  let density=efficient?Math.min(high,1.06):high
  const resize=()=>{
-   if(innerWidth<1||innerHeight<1)return
+   if(view.width<1||view.height<1)return
    const cap=compatible?410000:efficient?630000:mobile?1400000:2750000
-   const pixelRatio=Math.min(window.devicePixelRatio||1,density,Math.sqrt(cap/(innerWidth*innerHeight)))
+   const pixelRatio=Math.min(window.devicePixelRatio||1,density,Math.sqrt(cap/(view.width*view.height)))
    renderer.setPixelRatio(pixelRatio)
-   renderer.setSize(innerWidth,innerHeight,false)
+   renderer.setSize(view.width,view.height,false)
    camera.aspect=ratio()
    camera.updateProjectionMatrix()
  }
@@ -176,10 +178,9 @@ async function tour(){
  const album=__ALBUM__?keepsakes({scene,env,player,camera,ui,state,world,root,records:__ALBUM__}):null
  ui.album=album
  jump(place,entry)
- addEventListener('resize',()=>{
-   viewport()
+ addEventListener('luminglayout',()=>{
    const portrait=camera.aspect<.85
-   if(portrait!==(ratio()<.85))player.resetInput()
+   player.resetInput()
    resize()
    if(album?.active)album.fit()
    else if(portrait!==(camera.aspect<.85)||!player.customFov)player.adapt()

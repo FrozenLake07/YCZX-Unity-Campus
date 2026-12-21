@@ -67,3 +67,8 @@
  #postcards h2{font-size:22px}
  #support .help-options a{font-size:14px}
 }
+
+.turned #loader{flex-direction:row;gap:22px}
+.turned #loader .intro{margin:0}
+.turned #entry-tools{position:static;width:min(42%,320px)}
+.turned #support,.turned #postcards{padding:max(12px,var(--safe-top)) max(18px,var(--safe-right)) max(12px,var(--safe-bottom)) max(18px,var(--safe-left))}

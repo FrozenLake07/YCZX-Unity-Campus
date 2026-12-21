@@ -5,22 +5,61 @@ if(touch)document.documentElement.classList.add('touch')
 export const embedded=/\b(?:QQ\/|MicroMessenger\/|QQTheme\/)/i.test(navigator.userAgent)
 export const compact=touch||innerWidth<780||embedded
 
+export const view={width:0,height:0,turned:false}
+let lockedWidth=0
+// Rotate only the app when the host keeps a portrait viewport. The first
+// native landscape resize takes over, so the two rotations never stack.
+export function turnScreen(){
+  if(!touch||(!lockedWidth&&innerWidth>=innerHeight))return
+  lockedWidth=lockedWidth?0:innerWidth
+  viewport()
+}
+
 export function viewport(){
+  if(innerWidth<1||innerHeight<1)return
   const v=window.visualViewport
-  const height=Math.max(1,Math.round(v?.height&&v.scale===1?v.height:innerHeight))
+  const visible=v?.height&&v.scale===1?Math.round(v.height):innerHeight
   const offset=Math.max(0,Math.round(v?.offsetTop&&v.scale===1?v.offsetTop:0))
-  const style=document.documentElement.style
-  style.setProperty('--view-height',height+'px')
-  style.setProperty('--view-top',offset+'px')
   const searching=touch&&document.activeElement?.type==='search'
-  const keyboard=searching||(touch&&height<innerHeight*.77)
-  document.documentElement.classList.toggle('keyboard',keyboard)
-  document.documentElement.classList.toggle('ime-strip',keyboard&&height<165)
+  const keyboard=searching||(touch&&visible<innerHeight*.77)
+  // An IME can shrink the layout height without rotating the phone.
+  // A true orientation change also changes the width, even mid-search.
+  if(innerWidth>=innerHeight&&(!keyboard||Math.abs(innerWidth-lockedWidth)>12))lockedWidth=0
+  const manual=!!lockedWidth
+  const width=manual?innerHeight:innerWidth, height=manual?innerWidth:innerHeight
+  const w=manual?visible:width, h=manual?height:visible
+  const changed=view.width!==width||view.height!==height||view.turned!==manual
+  Object.assign(view,{width,height,turned:manual})
+  const {style,classList}=document.documentElement
+  style.setProperty('--view-height',h+'px')
+  style.setProperty('--view-width',w+'px')
+  style.setProperty('--view-top',(manual?0:offset)+'px')
+  style.setProperty('--view-left',(manual?offset:0)+'px')
+  style.setProperty('--stage-width',width+'px')
+  style.setProperty('--stage-height',height+'px')
+  const wide=manual||(width>height&&(touch||height<=565))
+  classList.toggle('turned',manual)
+  classList.toggle('wide',wide)
+  classList.toggle('small-wide',wide&&w<665)
+  classList.toggle('short-wide',wide&&h<310)
+  classList.toggle('mini-wide',wide&&w<540)
+  classList.toggle('keyboard',keyboard)
+  classList.toggle('ime-strip',keyboard&&h<165)
+  if(changed)dispatchEvent(new Event('luminglayout'))
+}
+
+// DOM hit testing already honours the transform. Convert client positions
+// (including legacy TouchEvents) and the pad bounds to the same frame.
+export function padFrame(el){
+  const r=el.getBoundingClientRect()
+  return view.turned?{left:r.top,top:view.height-r.right,width:r.height,height:r.width}:r
 }
 
 // Each physical touch owns only the control it started on. Mouse/tablet
 // drags still finish outside a control if pointer capture is unavailable.
-export function gesture(el,start,move,end){
+export function gesture(el,onStart,onMove,end){
+  const start=(id,x,y,kind)=>view.turned?onStart(id,y,view.height-x,kind):onStart(id,x,y,kind)
+  const move=(id,x,y,kind)=>view.turned?onMove(id,y,view.height-x,kind):onMove(id,x,y,kind)
   let owner=null
   const begin=(id,x,y,kind)=>{
     if(owner!==null||start(id,x,y,kind)===false)return false
@@ -33,6 +72,7 @@ export function gesture(el,start,move,end){
     end(id)
   }
   const reset=()=>{if(owner!==null)stop(owner)}
+  addEventListener('luminglayout',reset)
   addEventListener('blur',reset)
   document.addEventListener('visibilitychange',reset)
   addEventListener('pagehide',reset)

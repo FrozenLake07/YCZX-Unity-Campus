@@ -53,6 +53,9 @@ public static class AdminTrails
             new Vector3(25.674f, 1.94f, -41.255f),
             new Vector3(25.674f, 3.804f, -44.93f),
             new Vector3(25.674f, 3.804f, -46.471f),
+            new Vector3(17.5f, 3.804f, -46.471f),
+            new Vector3(17.5f, 3.804f, -56.08f),
+            new Vector3(13.858f, 3.804f, -56.08f),
             new Vector3(13.858f, 3.804f, -46.471f),
             new Vector3(13.858f, 3.804f, -42.644f),
             new Vector3(13.858f, 3.804f, -41.12f),
@@ -62,6 +65,9 @@ public static class AdminTrails
         // 1   行政楼 · 2层西跑上共用平台，转宽梯至3层
         new Vector3[] {
             new Vector3(12.85f, 3.804f, -46.471f),
+            new Vector3(13.858f, 3.804f, -56.08f),
+            new Vector3(17.5f, 3.804f, -56.08f),
+            new Vector3(17.5f, 3.804f, -46.471f),
             new Vector3(25.674f, 3.804f, -46.471f),
             new Vector3(23.576f, 3.804f, -46.471f),
             new Vector3(23.576f, 3.8799f, -44.93f),
@@ -133,6 +139,9 @@ public static class AdminTrails
             new Vector3(25.674f, 1.94f, -41.255f),
             new Vector3(25.674f, 3.804f, -44.93f),
             new Vector3(25.674f, 3.804f, -46.471f),
+            new Vector3(17.5f, 3.804f, -46.471f),
+            new Vector3(17.5f, 3.804f, -56.08f),
+            new Vector3(13.858f, 3.804f, -56.08f),
             new Vector3(13.858f, 3.804f, -46.471f),
             new Vector3(13.858f, 3.804f, -42.644f),
             new Vector3(13.858f, 3.804f, -41.12f),
@@ -142,6 +151,9 @@ public static class AdminTrails
         // 6   行政楼 · 2层东跑上共用平台，转宽梯至3层
         new Vector3[] {
             new Vector3(12.85f, 3.804f, -46.471f),
+            new Vector3(13.858f, 3.804f, -56.08f),
+            new Vector3(17.5f, 3.804f, -56.08f),
+            new Vector3(17.5f, 3.804f, -46.471f),
             new Vector3(25.674f, 3.804f, -46.471f),
             new Vector3(27.772f, 3.804f, -46.471f),
             new Vector3(27.772f, 3.8799f, -44.93f),
@@ -223,7 +235,8 @@ public static class AdminTrails
             new Vector3(-3.0775f, 1.6856f, -73.92f),
             new Vector3(-3.0775f, 3.8f, -68.317f),
             new Vector3(-3.0775f, 3.804f, -65.228f),
-            new Vector3(-3.0775f, 3.804f, -46.471f),
+            new Vector3(-3.0775f, 3.804f, -56.08f),
+            new Vector3(17.403f, 3.804f, -56.08f),
             new Vector3(17.403f, 3.804f, -46.471f),
         },
         // 12   行政楼 · 南大阶经开放平台第3跨至内廊
@@ -234,7 +247,8 @@ public static class AdminTrails
             new Vector3(4.097f, 1.6856f, -73.92f),
             new Vector3(4.097f, 3.8f, -68.317f),
             new Vector3(4.097f, 3.804f, -65.228f),
-            new Vector3(4.097f, 3.804f, -46.471f),
+            new Vector3(4.097f, 3.804f, -56.08f),
+            new Vector3(22.08f, 3.804f, -56.08f),
             new Vector3(22.08f, 3.804f, -46.471f),
         },
         // 13   行政楼 · 南大阶经第4跨进入校史馆门厅

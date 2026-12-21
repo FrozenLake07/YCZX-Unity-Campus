@@ -15,10 +15,9 @@ assert(dest!==src&&!dest.startsWith(src+path.sep))
 const sha=buf=>crypto.createHash('sha256').update(buf).digest('hex')
 const read=(folder,k)=>fs.readFileSync(path.join(folder,k))
 const indexFile='data/index.dat'
-const application='云游盐中'
-assert.equal(sha(read(src,'checksums.sha256')),'55f287f6c95d7c563be1978f99ee01c15e21601dd3d75ac37885b8dd912175f7',
-  'Expected the original public v17.6.1 archive with the approved asset manifest')
-const publicScript='119ab9965ef4d823befb9068711d4ab90437c45ec687cf21091c2a3e0e82725a'
+assert.equal(sha(read(src,'checksums.sha256')),'87d3cc78e978167c1b2ea1df81a72d5be9231bc05e32b5ed381664352fe37c2c',
+  'Expected the original public v17.6.2 archive with the approved asset manifest')
+const publicScript='561980179ee83506651efe801b24162ee76639bdb048dbb1542d9f5d9b1adcc0'
 const shipped=read(src,'checksums.sha256').toString().trim().split(/\r?\n/).map(line=>{
   const [sum,file]=line.split('  ')
   assert.match(sum,/^[\da-f]{64}$/)
@@ -67,7 +66,7 @@ function checkDirectory(dir){
 function assemble(){
   const db=JSON.parse(zlib.gunzipSync(asset('data/index.json.gz')))
   assert.equal(db.landmarks.length,72)
-  assert.equal(db.files.length,4106)
+  assert.equal(db.files.length,4107)
   const packed=new Set()
   for(const [k,ids] of db.packs){
     assert.match(k,/^art\/area-[a-f0-9]{24}\.bin$/)
@@ -138,7 +137,7 @@ function assemble(){
   })
   for(const file of outputFiles){
     const key=path.basename(file.path)
-    const js=file.text.replaceAll('鹿鸣四季',application).replace('LuMing 17.6',application+' 17.6.1')
+    const js=file.text
       .replace('请检查本地服务后重试','请检查网络后重试').replace('data/index.json.gz',indexFile)
     assert(!/data\/index\.json\.gz|本地服务|art\/p-|p-[a-f0-9]{24}\.webp|window\.tour=/.test(js),key)
     if(key==='main.js')assert(js.includes('./'+indexFile)&&js.includes('./decode.js'))

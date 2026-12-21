@@ -1,4 +1,4 @@
-import { touch as matchTouch, gesture, viewport } from './device.js'
+import { touch as matchTouch, gesture, viewport, turnScreen, view } from './device.js'
 import { skies } from './climate.js'
 import { Ambience } from './audio.js'
 import { icon } from './icons.js'
@@ -17,7 +17,7 @@ const cluster=(key,labels,icons)=>'<div class="cluster '+key+'">'+labels.map((na
 
 function controls(){
  const lines=matchTouch?[
-   ['左侧摇杆','移动'],['拖动画面','转动视角'],['轻触脚印','切换步行与飞行'],['飞行时按住箭头','上升或下降']
+   ['左侧摇杆','移动'],['拖动画面','转动视角'],['轻触脚印','切换步行与飞行'],['飞行时按住箭头','上升或下降'],['横屏','旋转手机或轻触横屏按钮']
  ]:[
    ['W A S D','前后左右移动'],['Shift','加速'],['按住拖动','转动视角'],['双击画面','鼠标自由环视'],['滚轮 / − / +','调整视野'],['0','恢复默认视野'],
    ['F','切换步行与飞行'],['Q / E','飞行时下降或上升'],['M','打开校园导览'],['H','隐藏或恢复界面'],['P','保存无界面照片'],['Esc','退出环视或关闭面板']
@@ -37,8 +37,9 @@ export class Interface{
    const host=this.hud=document.createElement('div')
    host.id='hud'
    document.body.append(host)
-   host.innerHTML='<div class="brand"><img src="emblem.svg" width="48" height="48" alt=""><div><b>鹿鸣四季</b><small>江苏省盐城中学</small></div></div>'+
+   host.innerHTML='<div class="brand"><img src="emblem.svg" width="48" height="48" alt=""><div><b>云游盐中</b><small>江苏省盐城中学</small></div></div>'+
     '<div class="tools glass">'+button('sound','开启环境音','mute')+button('photo','保存照片 P','photo')+button('options','漫游设置与操作','gear')+button('full','全屏','expand')+'</div>'+
+    (matchTouch?'<button data-action="turn" class="turn glass">'+icon('rotate',19)+'<span>横屏</span></button>':'')+
     '<div class="dock glass">'+
        '<button class="guide" data-action="map" title="校园导览 M">'+icon('map')+'<span>校园导览</span></button>'+
        '<button data-action="climate" id="climate" title="季节、天气与光线"></button>'+
@@ -65,7 +66,7 @@ export class Interface{
       '<input id="volume" type="range" min="0" max="100" step="1" value="68" aria-label="环境音量">'+
       '<h3>操作方式</h3>'+controls()+
       (globalThis.lmEntry?'<button class="help-link" data-action="help">运行要求与分享链接</button>':'')+
-      '<div class="caption">'+this.state.backend+' · LuMing 17.6</div></section>'
+      '<div class="caption">'+this.state.backend+' · 云游盐中 17.6.2</div></section>'
    this.lens(this.player.fov)
    $('fov').addEventListener('input',event=>this.player.field(event.target.valueAsNumber,true,true))
    const decibels=$('volume')
@@ -75,6 +76,17 @@ export class Interface{
      this.audio.setVolume(decibels.valueAsNumber/100)
      $('loudness').textContent=decibels.value+'%'
    })
+   if(matchTouch){
+     const turn=host.querySelector('[data-action=turn]')
+     const orientation=()=>{
+       turn.hidden=!view.turned&&view.width>=view.height
+       turn.title=view.turned?'恢复竖屏':'切换到横屏'
+       turn.setAttribute('aria-label',turn.title)
+       turn.querySelector('span').textContent=view.turned?'竖屏':'横屏'
+     }
+     addEventListener('luminglayout',orientation)
+     orientation()
+   }
    this.player.joystick($('stick'))
    const info=document.createElement('div')
    info.id='notice';info.setAttribute('role','status');info.hidden=true;document.body.append(info)
@@ -147,6 +159,7 @@ export class Interface{
    this.audio.paused=this.state.stopped
    this.audio.sync()
    if(name){
+     $('notice').hidden=true
      if(name==='map'){
        this.list??=guide(this,$('map-panel'))
        this.list()
@@ -163,6 +176,9 @@ export class Interface{
    else if(action==='help'){
      const {time,season,weather}=this.state
      globalThis.lmEntry?.help({place:this.place,season,weather,light:time})
+   }
+   else if(action==='turn'){
+     turnScreen()
    }
    else if(action==='close')this.panel(null)
    else if(action==='defaultView')this.player.field(null,false,true)
@@ -219,7 +235,7 @@ export class Interface{
    this.audio.tick(q,this.env.air)
    if(this.take){
      this.take=false
-     const file='鹿鸣四季-'+$('here').textContent+'-'+seasons[this.state.season]+'-'+new Date().toISOString().slice(0,19).replace(/:/g,'-')+'.png'
+     const file='云游盐中-'+$('here').textContent+'-'+seasons[this.state.season]+'-'+new Date().toISOString().slice(0,19).replace(/:/g,'-')+'.png'
      $('campus').toBlob(blob=>{
        if(!blob){this.notice('暂时无法保存照片');return}
        const link=document.createElement('a')

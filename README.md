@@ -2,11 +2,11 @@
 
 **江苏省盐城中学 3D 校园漫游** · [YCZX-Unity-Campus](https://github.com/FrozenLake07/YCZX-Unity-Campus)
 
-**[在线打开《云游盐中》](https://frozenlake07.github.io/YCZX-Unity-Campus/)** · [轻量单文件（198 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.6.1/LuMing-v17.6.1-Lite.html) · [完整单文件（567 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.6.1/LuMing-v17.6.1-Full.html)
+**[在线打开《云游盐中》](https://frozenlake07.github.io/YCZX-Unity-Campus/)** · [轻量单文件（199 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.6.2/LuMing-v17.6.2-Lite.html) · [完整单文件（567 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.6.2/LuMing-v17.6.2-Full.html)
 
 电脑下载 HTML 后可用最新版 Edge 或 Chrome 直接打开。iPhone 和安卓手机推荐使用在线版，打开后可将网页添加到主屏幕。
 
-**[下载网页版 v17.6.1（Windows x64，约 456 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.6.1/LuMing-Web-v17.6.1-Windows-x64.zip)**
+**[下载网页版 v17.6.2（Windows x64，约 458 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.6.2/LuMing-Web-v17.6.2-Windows-x64.zip)**
 
 完整解压后，双击 `LuMing\LuMing.cmd` 即可在本机浏览器中漫游。浏览期间请保留命令窗口。
 

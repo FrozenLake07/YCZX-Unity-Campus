@@ -1,6 +1,6 @@
 {
   "name": "luming-campus",
-  "version": "17.6.1",
+  "version": "17.6.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,7 +11,7 @@
     "pages": "node app/pages.cjs",
     "prepare-assets": "node resources.cjs",
     "dev": "node preview.cjs",
-    "test": "node app/tests/flock.cjs && node webdata/entrance-test.mjs site/data && node webdata/midstair-test.mjs site/data && node app/tests/mobile.mjs"
+    "test": "node app/tests/flock.cjs && node webdata/entrance-test.mjs site/data && node webdata/midstair-test.mjs site/data && node app/tests/mobile.mjs && node app/tests/orientation.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

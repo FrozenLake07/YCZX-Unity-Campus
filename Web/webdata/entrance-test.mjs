@@ -1,4 +1,4 @@
-// Sweep the walking capsule across the platform and the ground-floor west entrance.
+// Sweep the walking capsule across the platform, the west entrance and the art centre.
 import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'
@@ -65,13 +65,18 @@ for(const mid of [-10.288,-3.0775,4.097,11.252]){
 for(const z of [54.94,55.67,56.6,57.95,58.72]){
   await both([-13.06,z],[13.972,z])
   await run([-12.184,z],[-14.5,z],-13.726)
-  if(z<55||z>57.18)await run([13.212,z],[15.735,z],14.633)
+  if(z<55||z>57.18)await run([13.212,z],[15.735,z],14.91)
   else await both([12.107,z],[24.906,z])
 }
 for(const gap of [-.34,0,.34]){
   await both([11.2,56.08+gap],[34,56.08+gap])
   await both([-15.715,52.145+gap],[-11.89,52.145+gap])
-  await both([12,46.471+gap],[20.886,46.471+gap])
+  // The north part of the east partition is solid in both directions.
+  await run([12,46.471+gap],[17.5,46.471+gap],14.91)
+  await run([17.5,46.471+gap],[12,46.471+gap],15.10)
+  // Follow the open south bay from the stair lobby to both north doors.
+  await both([17.5+gap,46.471],[17.5+gap,56.08])
+  await both([13.858+gap,56.08],[13.858+gap,46.471])
 }
 for(const z of [53.52,53.26,51.011,50.875]){
   await run([-12.15,z],[-14.58,z],-13.79)
@@ -92,11 +97,12 @@ for(const x of [13.018,15.25,16.36,17.26,18.744]){
   await run([x,41.075],[x,43.778],null,42.644)
 }
 for(const z of [43.93,44.58,49.58,50.18,50.67,51.34,53.18,54.1]){
-  await run([12.88,z],[16.12,z],14.633)
+  await run([12.88,z],[16.12,z],14.91)
+  await run([16.12,z],[12.88,z],z>53.96?15.282:15.10)
 }
 // Walk directly along the junction the player pointed out. An old return
 // wall, footplate, floor step or occluded collider will stop this sweep.
-for(const x of [13.70,14.024,14.239])await both([x,48.10],[x,58.85])
+for(const x of [13.70,14.024,14.239,14.48])await both([x,48.10],[x,58.85])
 // Both directions of a complete tour, not a series of disconnected
 // line segments. Include the threshold at the beginning and the end.
 const pathGallery=[[11.252,56.08],[16.4,56.08],[25.54,56.08],[30.5,56.08],[34.0,56.08],[37.1923,52.79372],[39.58656,50.39946],[41.18887,48.79716],[42.1378,47.84822],[43.43746,49.18607],[44.9033,51.08041],[45.21018,52.72231],[45.43928,54.63715],[45.40746,55.22193],[45.03835,55.97995],[44.20468,56.10935],[43.10583,56.29744],[42.32448,58.16774],[40.28518,59.67246],[37.88243,61.78529],[38.12356,63.69236],[39.88637,65.45518],[41.98295,63.4972],[44.00951,62.0943],[44.83824,60.632],[45.34382,59.45891],[45.34453,57.95773],[45.31978,57.21456],[45.10836,56.61281],[45.03835,55.97995],[45.40746,55.22193],[45.43928,54.63715],[45.21018,52.72231],[44.9033,51.08041],[43.43746,49.18607],[42.1378,47.84822],[41.18887,48.79716],[39.58656,50.39946],[37.1923,52.79372],[34.0,56.08],[30.5,56.08],[25.54,56.08],[16.4,56.08],[11.252,56.08]]
@@ -165,4 +171,52 @@ for(const x of [-40.63,-37.54]){
  await westWalk([[x,58],[x,62]],59.705)
 }
 for(const x of [-33.3,-30])await westWalk([[x,62],[x,58]],59.94)
-console.log(JSON.stringify({westEntrance,openWays:2*pairs,wallStops:stops,steps,maxHeightErrorMm:+(highest*1000).toFixed(2)}))
+
+// The removed elbow of the white colonnade and the former art entrance
+// should both be traversable. Only the relocated facade has three steps.
+const art={paths:0,stairs:0,steps:0}
+async function avenue(a,b,onStairs=false){
+ let p=[a[0],-.45,a[1]]
+ await sync(p)
+ const floor=world.floor(p,{rise:.12,drop:.17})
+ assert(floor&&Math.abs(floor.y+.45)<.02,JSON.stringify({a,floor:floor?.y}))
+ p[1]=floor.y
+ const n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.05)
+ const d=[(b[0]-a[0])/n,0,(b[1]-a[1])/n]
+ const levels=[]
+ for(let i=0;i<n;i++){
+   await sync(p)
+   const q=world.move(p,d)
+   art.steps++
+   assert(q.grounded,JSON.stringify({a,b,p}))
+   if(q.blocked){
+     assert(onStairs&&p[0]<-29.95&&p[0]>-30.48,JSON.stringify({a,b,p}))
+     break
+   }
+   if(onStairs){
+     if(Math.abs(q.position[1]-p[1])>.04)levels.push(Math.round(q.position[1]*100))
+   }else assert(Math.abs(q.position[1]+.45)<.02,JSON.stringify({a,b,p}))
+   p=q.position
+ }
+ if(onStairs){
+   assert.deepEqual(levels,[-28,-11,6])
+   assert(p[0]<-29.95&&p[0]>-30.48)
+   art.stairs++
+ }else{
+   assert(Math.hypot(b[0]-p[0],b[1]-p[2])<.02)
+   art.paths++
+ }
+}
+for(const x of [-27.88,-28.31,-28.84,-29.3]){
+ await avenue([x,249.43],[x,261.3])
+ await avenue([x,261.3],[x,249.43])
+}
+for(const x of [-23.89,-24.3,-24.76,-25.04]){
+ await avenue([x,204.41],[x,216.81])
+ await avenue([x,216.81],[x,204.41])
+}
+for(const z of [252.5,253,254.2,255.4,256.8,257])await avenue([-25,z],[-32,z],true)
+assert.equal(index.landmarks[30].label,'艺术中心')
+assert.deepEqual(index.landmarks[30].position,[-19.76,-.4775,256.6])
+
+console.log(JSON.stringify({art,westEntrance,openWays:2*pairs,wallStops:stops,steps,maxHeightErrorMm:+(highest*1000).toFixed(2)}))

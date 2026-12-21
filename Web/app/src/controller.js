@@ -1,4 +1,4 @@
-import { gesture } from './device.js'
+import { gesture, padFrame } from './device.js'
 import * as T from 'three/webgpu'
 import { player } from '../../webdata/collision.mjs'
 import { Yaws, Pitch } from './bearings.js'
@@ -109,11 +109,10 @@ export class Visitor{
     let bounds
     const steer=(id,x,y)=>{
       if(id!==this.pad)return
-      const frame=bounds||=pad.getBoundingClientRect(),r=Math.max(1,frame.width*.32)
+      const frame=bounds||=padFrame(pad),r=Math.max(1,frame.width*.32)
       this.touch.set((x-frame.left-frame.width/2)/r,(frame.top+frame.height/2-y)/r).clampLength(0,1)
       pad.firstElementChild.style.transform='translate('+this.touch.x*r+'px,'+(-this.touch.y*r)+'px)'
     }
-    addEventListener('resize',()=>{bounds=null})
     this.stopPad=gesture(pad,(id,x,y)=>{
       if(!this.actions.canMove())return false
       bounds=null
