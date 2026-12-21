@@ -15,6 +15,7 @@ import { finishes } from './materials.js'
 import { Sections } from './sections.js'
 import { Regions } from './stream.js'
 import { Interface } from './interface.js'
+import { initialQuality } from './quality.js'
 import { keepsakes } from './keepsakes.js'
 
 const $=id=>document.getElementById(id)
@@ -23,6 +24,7 @@ const params=new URLSearchParams(location.search)
 const client=globalThis.lmEntry
 const compatible=params.get('compat')==='1'
 const mobile=compact||compatible
+const quality=initialQuality(params)
 client?.start()
 viewport()
 addEventListener('resize',viewport)
@@ -94,7 +96,7 @@ async function tour(){
  state.backend=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2'
  // Many in-app WebViews present a high-density screen but a limited GPU.
  // Keep CSS controls at native size. Only shrink the drawing buffer.
- const efficient=compatible||(mobile&&(embedded||!renderer.backend.isWebGPUBackend)&&params.get('quality')!=='full')
+ const efficient=compatible||(mobile&&(embedded||!renderer.backend.isWebGPUBackend)&&quality!=='full')
  const high=compatible?1:efficient?1.22:mobile?1.58:1.65
  let density=efficient?Math.min(high,1.06):high
  const resize=()=>{
@@ -114,8 +116,6 @@ async function tour(){
  const wanted=entry?.place??Number(params.get('place')??48)
  const place=index.landmarks[wanted]?wanted:48
  const regions=new Sections(index,mobile,efficient,place)
- const requested=compatible?'small':params.get('quality')
- const quality=['small','balanced','full'].includes(requested)?requested:(mobile?'small':'balanced')
  const season=Math.min(3,Math.max(0,parseInt(params.get('season'))||0))
  const resources=assets(index,mobile,f=>setProgress('正在铺设地面与光照',.105+.26*f),efficient)
  regions.prepare(place,quality,season,entry?.position).catch(()=>{})
@@ -130,13 +130,12 @@ async function tour(){
  const finalPass=printView(renderer,scene,camera,mobile)
  const drawView=efficient?visibleCampus(renderer,camera,finalPass):finalPass.render
  const ui=new Interface(index,state)
- const world=new Regions(scene,index,mat,mobile,msg=>ui.notice(msg),env.lodTime)
+ const world=new Regions(scene,index,mat,mobile,msg=>ui.notice(msg),env.lodTime,quality)
  world.efficient=efficient
  world.snorm=efficient&&!renderer.backend.isWebGPUBackend
  world.onFatal=invalid
  const player=new Visitor(camera,root,index,world,ui)
  world.regions=regions
- world.quality=quality
  let last=performance.now(),count=0,ema=0,frames=0
  let nextCheck=0,slow=0,elapsed=0,samples=0
  function adaptPixels(now,delta){

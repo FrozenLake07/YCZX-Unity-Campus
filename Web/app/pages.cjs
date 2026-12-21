@@ -15,9 +15,9 @@ assert(dest!==src&&!dest.startsWith(src+path.sep))
 const sha=buf=>crypto.createHash('sha256').update(buf).digest('hex')
 const read=(folder,k)=>fs.readFileSync(path.join(folder,k))
 const indexFile='data/index.dat'
-assert.equal(sha(read(src,'checksums.sha256')),'87d3cc78e978167c1b2ea1df81a72d5be9231bc05e32b5ed381664352fe37c2c',
+assert.equal(sha(read(src,'checksums.sha256')),'6e299035c87f37a2110d929771f041c22885aa72527a4ce082befc64e16042dd',
   'Expected the original public v17.6.2 archive with the approved asset manifest')
-const publicScript='561980179ee83506651efe801b24162ee76639bdb048dbb1542d9f5d9b1adcc0'
+const publicScript='58fa5e475fcf3b38b49a0b15b87115e54d966dba4392cd48044da6241adfc8b2'
 const shipped=read(src,'checksums.sha256').toString().trim().split(/\r?\n/).map(line=>{
   const [sum,file]=line.split('  ')
   assert.match(sum,/^[\da-f]{64}$/)

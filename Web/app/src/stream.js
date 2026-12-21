@@ -119,11 +119,11 @@ export class Regions{
   last=0
   dirty=true
   uploads=0
-  constructor(scene,index,paint,mobile,report,time){
+  constructor(scene,index,paint,mobile,report,time,quality){
     this.exchange=new Exchange(time)
     Object.assign(this,{scene,index,paint,mobile,report})
     this.startup=true
-    this.quality=mobile?'small':'balanced'
+    this.quality=quality
     this.season=0
     this.maxActive=mobile?6:12
     this.decoders=new Decoders(mobile?2:4,data=>this.done(data))

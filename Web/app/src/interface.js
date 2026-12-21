@@ -3,11 +3,12 @@ import { skies } from './climate.js'
 import { Ambience } from './audio.js'
 import { icon } from './icons.js'
 import { guide } from './guide.js'
+import { qualities as quality, rememberQuality } from './quality.js'
 
 const $=id=>document.getElementById(id)
 const seasons=['春','夏','秋','冬'], leaves=['pink','leaf','fall','snow']
 const times=['清晨','日间','黄昏','暮色']
-const modes=['轻量','均衡','精细'], quality=['small','balanced','full']
+const modes=['轻量','均衡','精细']
 const button=(id,label,glyph,c='circle')=>'<button class="'+c+'" data-action="'+id+'" aria-label="'+label+'" title="'+label+'">'+icon(glyph)+'</button>'
 function header(title){
  return '<header class="panelhead"><h2>'+title+'</h2>'+button('close','关闭','close','bare')+'</header>'
@@ -100,6 +101,7 @@ export class Interface{
        const v=Number(value)
        if(pick==='quality'){
          this.world.quality=quality[v];this.world.dirty=true
+         rememberQuality(this.world.quality)
          this.env.sun.shadow.needsUpdate=true
        }else this.weather(pick==='time'?v:this.state.time,pick==='season'?v:this.state.season,pick==='weather'?v:this.state.weather)
        this.refresh()

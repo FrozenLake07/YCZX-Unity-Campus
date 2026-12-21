@@ -29,7 +29,7 @@ const adapt={name:'portable',setup(build){
    case 'main.js':
     if(lite){
      js=swap(js,"const mobile=compact||compatible","const mobile=true")
-     js=swap(js,"const quality=['small','balanced','full'].includes(requested)?requested:(mobile?'small':'balanced')","const quality='small'")
+     js=swap(js,"const quality=initialQuality(params)","const quality='small'")
     }
   }
   return {contents:js,loader:'js'}

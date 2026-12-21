@@ -11,7 +11,7 @@
     "pages": "node app/pages.cjs",
     "prepare-assets": "node resources.cjs",
     "dev": "node preview.cjs",
-    "test": "node app/tests/flock.cjs && node webdata/entrance-test.mjs site/data && node webdata/midstair-test.mjs site/data && node app/tests/mobile.mjs && node app/tests/orientation.mjs"
+    "test": "node app/tests/flock.cjs && node webdata/entrance-test.mjs site/data && node webdata/midstair-test.mjs site/data && node app/tests/mobile.mjs && node app/tests/orientation.mjs && node app/tests/quality.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
