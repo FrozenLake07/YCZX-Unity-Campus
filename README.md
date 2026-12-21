@@ -2,6 +2,10 @@
 
 **江苏省盐城中学 3D 校园漫游** · [YCZX-Unity-Campus](https://github.com/FrozenLake07/YCZX-Unity-Campus)
 
+**[下载网页版 v17.6（Windows x64，约 471 MiB）](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.6/LuMing-Web-v17.6-Windows-x64.zip)**
+
+完整解压后，双击 `LuMing\LuMing.cmd` 即可在本机浏览器中漫游。浏览期间请保留命令窗口。
+
 **[下载 Windows 版 v17.5](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/download/v17.5/YCZX-Unity-Campus-v17.5-Windows-x64.zip)** · [版本记录](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases) · [反馈问题](https://github.com/FrozenLake07/YCZX-Unity-Campus/issues)
 
 完整解压后，在 64 位 Windows 上双击 `LuMing.exe` 即可漫游。请保留同目录的文件和文件夹，无需安装 Unity 或 Blender。
@@ -15,6 +19,13 @@
 仓库中的 [`Assets/Art/Campus.lum`](Assets/Art/Campus.lum) 是导出给 Unity 使用的校园模型数据。修改 `.blend` 后，Unity 场景不会自动同步。当前模型包仅包含可编辑源文件、授权说明和 CC0 正文。
 
 ## 更新日志
+
+### v17.6 · 网页漫游
+
+[版本详情](https://github.com/FrozenLake07/YCZX-Unity-Campus/releases/tag/v17.6) · [网页源码和复建说明](Web/开发说明.md)
+
+- 新增网页版，支持切换四季、时段和天气。可在西门梧桐路、鹿鸣湖和紫藤长廊等地点间切换。
+- 调整大平台、大数据中心和校史馆，接通行政楼与报告厅之间的门厅。更新教学楼、课桌和阅览区。
 
 ### v17.5 · 花廊盛放与樱花近景
 
