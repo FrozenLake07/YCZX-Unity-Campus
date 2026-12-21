@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f3f3e9">
+<meta name="application-name" content="云游盐中">
+<meta name="description" content="漫游江苏省盐城中学鹿鸣路校区。从南门走到鹿鸣湖，穿过紫藤长廊，在四季与晴雨之间重返教室。">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="云游盐中">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.json">
+<link rel="license" href="./licenses/LICENSING.md">
+<title>云游盐中 · 江苏省盐城中学</title>
+<link rel="icon" href="./emblem.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="campus" tabindex="0" aria-label="江苏省盐城中学三维漫游"></canvas>
+<section id="loader">
+  <img width="65" height="65" src="./emblem.svg" alt="">
+  <h1>云游盐中</h1>
+  <div class="progress"><div id="meter"></div></div>
+  <div id="stage" role="status">正在读取校园地图</div>
+  <noscript>请开启 JavaScript 后重新打开本页。</noscript>
+  <div id="fault"></div>
+  <button id="retry" hidden>重新进入</button>
+</section>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
