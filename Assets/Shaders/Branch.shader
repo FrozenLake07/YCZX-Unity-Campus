@@ -1,5 +1,7 @@
 Shader "Luming/Branch" {
-Properties { _Bark ("Tree bark",2D)="gray"{} }
+Properties {
+ [NoScaleOffset] _LM177Layers ("Spring florets · linear",2DArray)=""{}
+ _Bark ("Tree bark",2D)="gray"{} }
 SubShader {
  Tags {"RenderType"="Opaque" "Queue"="Geometry"}
  Cull Off
@@ -7,6 +9,7 @@ SubShader {
  #include "Luming.cginc"
  #include "Grove.cginc"
  sampler2D _Bark;
+ UNITY_DECLARE_TEX2DARRAY(_LM177Layers);
  sampler2D _LMBarkRough;
  sampler2D _LMSecondBarkN;
  sampler2D _LMPineBark, _LMPineBarkN, _LMPineBarkR;
@@ -31,7 +34,8 @@ SubShader {
     float3 a=cross(dy,n),b=cross(n,dx);
     float determinant=dot(a,dx);
     float3 slope=(a*ddx(height)+b*ddy(height))*sign(determinant);
-    float3 v=n*max(1.e-10,abs(determinant))-slope;
+    float jac=max(1.e-12,abs(determinant));
+    float3 v=n-slope*min(rcp(jac),.685*rsqrt(max(1.e-24,dot(slope,slope))));
     return v*rsqrt(max(dot(v,v),1.e-20));
  }
  struct Input {
@@ -47,7 +51,10 @@ SubShader {
     float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
     float3 root=unity_ObjectToWorld._m03_m13_m23;
     if(v.tint.a>.0215){
-        if(_LMTest17<1.5)p.x+=crownWind(root)*(.019+.027*_LMWet)*h*h;
+        // Shrub roots are fixed. Let tips across the same bush lag very
+        // slightly while the planted mass shares the same wind field.
+        float2 draft=lmWind180(lerp(root.xz,p.xz,.54),.5,_LMTest17);
+        p.xz+=draft*(.019+.017*_LMWet)*(1.-.54*_LMSnow)*h*h;
         return p;
     }
     if(bankWhiteTree(root.xz)){
@@ -72,12 +79,30 @@ SubShader {
     p.x+=.098*spread*sway;
     p.y+=.046*spread*sin(turn+dot(p.xz-root.xz,float2(.95,.66)));
     float wave=crownWind(p)+.086*sin(_Time.y*1.74+root.x*.82+root.z*1.38);
-    float tip=v.tint.a>.0098&&v.tint.a<.014?sin(_Time.y*3.39+v.leaf.z*45.3+wave)*v.leaf.y:0.;
-    if(_LMTest17<1.5)p.x+=(wave*h*h+.16*tip)*(.024+.047*_LMWet);
+    // Match Twigs178 at the petiole. A blade twists about its midrib and
+    // sags at the margins. Chart (0,0) stays welded in both passes.
+    if(_LMTest17<1.5)p.x+=wave*h*h*(.024+.047*_LMWet);
+    if(v.tint.a>.0098 && v.tint.a<.014){
+        float u=v.leaf.x,t=v.leaf.y;
+        p.y-=u*u*(.0016+.0017*v.leaf.z+.0013*_LMWet);
+        if(_LMTest17<1.5){
+            float flutter=sin(_Time.y*3.39+v.leaf.z*45.3+wave);
+            float flex=flutter*(.0025+.0028*abs(wave)+.0017*_LMWet)*(1.-.56*_LMSnow);
+            p.x+=flex*t*(.58+.42*t);
+            p.y+=flex*(.43*t+.63*u);
+        }
+    }
     return p;
  }
  // Shed whole leaves, never cubical chunks cut out of the tree. A mesh
  // without a blade chart keeps its leaves and falls back to vertex colour.
+ bool bookCup(float seed) {return _LMSeason<.5 && seed>0. && seed<.274;}
+ half4 rosette(float3 blade,float2 dx,float2 dy){
+    float2 st=blade.xy*float2(.069,.197)+frac(blade.z*float2(67.41,91.7));
+    half4 cup=_LM177Layers.SampleGrad(sampler_LM177Layers,float3(st,8.),dx*float2(.069,.197),dy*float2(.069,.197));
+    clip(cup.a-.455);
+    return cup;
+ }
  void shed(float variation,float seed,float plane){
     if(_LMSeason>2.5 && variation>0.)clip(frac(variation+seed)-lerp(.69,.994,plane));
  }
@@ -114,11 +139,13 @@ SubShader {
  ENDCG
  Pass {
   Tags {"LightMode"="ForwardBase"}
+  AlphaToMask On
   CGPROGRAM
   #pragma target 3.5
   #pragma vertex vert
   #pragma fragment frag
   #pragma multi_compile_instancing
+  #pragma multi_compile_local _ LM_PLANT_179
   #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
   struct Data {
     float4 pos:SV_POSITION;
@@ -133,13 +160,19 @@ SubShader {
   };
   Data vert(Input v){
     UNITY_SETUP_INSTANCE_ID(v);
+    #if defined(LM_PLANT_179)
+        // Grove validates every source vertex of all seven models.
+        v.tint.a=6./255.;
+        v.leaf.zw=0.;
+    #endif
     Data o;
     float3 root=unity_ObjectToWorld._m03_m13_m23;
     o.root=root.xz;
     float3 p=moveBranch(v);
     float h=v.attrib.w;
     float seed=groveSeed(root.xz);
-    o.pos=UnityWorldToClipPos(p);o.ws=p;
+    // Preserve millimetre differences on a trunk even 300 m from the origin.
+    o.pos=UnityWorldToClipPos(p);o.ws=float3(p.x-root.x,p.y,p.z-root.z);
     o.tint=half4(GammaToLinearSpace(v.tint.rgb),v.tint.a);
     o.normal=UnityObjectToWorldNormal(v.attrib.xyz);
     if(bankWhiteTree(root.xz)){
@@ -175,7 +208,15 @@ SubShader {
     return o;
   }
   half4 frag(Data i):SV_Target{
+    #if defined(LM_PLANT_179)
+        i.tint.a=6./255.;
+        i.growth.x=1.;
+        i.leaf.zw=0.;
+    #endif
     if(i.growth.x<.99999)clip(i.growth.x-stipple(i.pos.xy));
+    float2 dCupX=ddx(i.leaf.xy),dCupY=ddy(i.leaf.xy);
+    float3 stable=i.ws;
+    i.ws.xz+=i.root;
     int kind=(int)(255.*i.tint.a+.5);
     half3 n=i.normal*rsqrt(max(dot(i.normal,i.normal),.0001));
     half3 light=_WorldSpaceLightPos0.xyz;
@@ -188,6 +229,7 @@ SubShader {
     half shadow=SHADOW_ATTENUATION(i);
     int qa=(int)(_LMTest17+.5);
     float2 checkUV=i.leaf.xy;
+    half edge178=1.;
     half rough=.54;
     UNITY_BRANCH if(kind>=4){
        // These are the two authored evergreen forms. The transparency of
@@ -196,7 +238,11 @@ SubShader {
        float2 uv=i.leaf.xy;
        half3 map;
        if(twig){
-           clip(tex2D(_LMPineAlpha,uv).r-.39);
+           half alpha=tex2D(_LMPineAlpha,uv).r;
+           half width=clamp(fwidth(alpha),.058,.64);
+           edge178=(_LMQuality>.5&&_GroveMirror<.5)?
+               saturate(.5+(alpha-.39)/width):step(.39,alpha);
+           clip(edge178-.025);
            c*=tex2D(_LMPineTwig,uv).rgb;
            map=tex2D(_LMPineTwigN,uv).xyz*2.-1.;
            rough=tex2D(_LMPineTwigR,uv).r;
@@ -209,6 +255,29 @@ SubShader {
            c*=tex2D(_LMPineBark,uv).rgb;
            map=tex2D(_LMPineBarkN,uv).xyz*2.-1.;
            rough=tex2D(_LMPineBarkR,uv).r;
+           UNITY_BRANCH if(all(abs(i.root-float2(12.362,-171.519))<.016) && i.ws.y<.834){
+               // Same brush line as the reduced canopy. Open fissures show through
+               // the whitewash. No additional texture reads or hidden shell.
+               float3 foot=float3(stable.x,i.ws.y+.2824,stable.z);
+               float waviness=.044*(barkNoise(foot*24.)-.5)+.019*map.y;
+               half stripe=1.-smoothstep(.699,.745,i.ws.y+waviness);
+               half ridges=dot(c,half3(.2126,.7152,.0722));
+               half deposit=saturate(.39+.60*smoothstep(.009,.109,ridges)+.08*map.y);
+               half3 lime=half3(.544,.562,.508)*(.931+.136*map.g+.174*ridges);
+               c=lerp(c,lime,stripe*deposit);
+               c*=lerp(.62,1.,smoothstep(-.028,.132,foot.y));
+               rough=lerp(rough,.836,stripe*deposit);
+           }
+           // L35 A court
+           UNITY_BRANCH if((all(abs(i.root-float2(36.137,-13.303))<.016) || all(abs(i.root-float2(22.135,-181.42))<.016)) && i.ws.y<1.14){
+               float3 base179=float3(stable.x,i.ws.y+.288,stable.z);
+               float lip179=.044*(barkNoise(base179*24.)-.5)+.019*map.y;
+               half ridges179=dot(c,half3(.2126,.7152,.0722));
+               half coat179=(1.-smoothstep(.999,1.045,i.ws.y+lip179))*
+                   saturate(.39+.60*smoothstep(.009,.109,ridges179)+.08*map.y);
+               c=lerp(c,half3(.544,.562,.508)*(.931+.136*map.g+.174*ridges179),coat179);
+               rough=lerp(rough,.836,coat179);
+           }
            if(bankWhiteTree(i.root)){
                // Follow the bark fissures under the patchy coat. All samples
                // are fixed relative to the same trunk even in motion.
@@ -223,13 +292,16 @@ SubShader {
                rough+=.076*coat;
            }
        }
-       if(qa!=9)n=pineDetail(i.ws,n,uv,map);
+       if(qa!=9)n=pineDetail(stable,n,uv,map);
        half3 eye=normalize(_WorldSpaceCameraPos-i.ws);
-       n*=dot(n,eye)<0.?-1.:1.;
+       half facing=dot(n,eye);
+       n*=facing<0.?-1.:1.;
        rough=qa==10?.5:clamp(rough-.126*_LMWet,.23,.96);
        skyUp=saturate(.46+.38*n.y+.13*h);
        half nl=dot(n,light);
-       half spec=pow(saturate(dot(n,normalize(eye+light))),lerp(62.,9.,rough));
+       half3 bisector=eye+light;
+       bisector*=rsqrt(max(.0001,dot(bisector,bisector)));
+       half spec=pow(saturate(dot(n,bisector)),lerp(62.,9.,rough));
        sun=saturate(.075+.87*nl)+spec*(1.-rough)*.24;
        if(twig){
            half tint=kind==6?.48:i.leaf.z>.5?.58:.085;
@@ -237,7 +309,15 @@ SubShader {
            c=foliage(c,seed,tint);
            c*=lerp(half3(.76,.86,.87),half3(1.09,1.06,.90),i.crown.z)*(.96+.16*seed);
            c+=half3(.007,.012,.004)*(.53+.47*h);
-           transmission=half3(.35,.40,.15)*saturate(-nl)*(.42+.58*i.crown.x);
+           // Blend grazing needles into their parent bough's irradiance.
+           // Keep the open rim translucent, with cool fill in the interior.
+           half openness=saturate(.37*h+.31*i.crown.z+.32*i.crown.x);
+           half blade=saturate(abs(facing)*3.6)*(.84+.16*i.growth.w);
+           skyUp=lerp(i.crown.z,skyUp,blade);
+           sun=lerp(.18+.52*i.crown.x,sun,blade)*(.71+.37*openness);
+           half scatter=saturate(-nl)*blade+.31*i.crown.y;
+           transmission=half3(.35,.40,.15)*scatter*(.25+.86*openness);
+           c*=.86+.21*openness;
        }
        c*=1.-.18*_LMWet;
        c=lerp(c,half3(.735,.795,.84),_LMSnow*saturate(n.y)*(.36+.57*i.crown.z));
@@ -282,13 +362,25 @@ SubShader {
        half veinFold=saturate(1.-abs(i.leaf.x));
        half3 fill=half3(.0075,.0145,.0052)*(.83+.17*jitter);
        c=c*half3(.902,.889,.805)*(.87+.205*pocket)+fill;
+       // Spring cream clusters above the stone book. Work in metres
+       // to keep the same clumps through a walk and around both faces.
+       UNITY_BRANCH if(all(abs(i.root-float2(74.474,-64.169))<.058)){
+           c=c*half3(1.044,1.12,.937)+half3(.005,.0078,.0007);
+           if(bookCup(i.leaf.z)){
+               half4 cup=rosette(i.leaf.xyz,dCupX,dCupY);
+               half shade=saturate(cup.b+dot(cup.rg-.5,half2(.294,-.226)));
+               half3 cream=lerp(half3(.243,.176,.046),half3(.992,.965,.864),saturate(shade*1.374-.096));
+               c=cream*(.749+.301*top)*(.878+.122*front);
+               transmission*=half3(1.,.848,.658);
+           }
+       }
        // Both faces are visible. Warm backlight is confined to the thin blade.
        c*=.968+.067*veinFold;
        transmission*=.84+.24*veinFold;
        transmission+=half3(.22,.26,.096)*saturate(-dot(n,light))*(.57+.43*top);
        rough=lerp(.54,.30,_LMWet);
        half shine=pow(saturate(dot(n,normalize(eye+light))),lerp(22.,58.,_LMWet));
-       transmission+=shine*(.093+.158*_LMWet)*exposed;
+       transmission+=shine*(.093+.158*_LMWet)*exposed*(.26+.74*i.growth.w);
        c*=1.-.16*_LMWet;
        skyUp=lerp(skyUp,saturate(n.y),.21);
        c=lerp(c,half3(.723,.785,.831),_LMSnow*top*(.34+.59*abs(n.y)));
@@ -296,15 +388,23 @@ SubShader {
        // Real plane-tree bark on vertical world-space projections. Keep the
        // orientation stable across the trunk and blend only near the sides.
        float2 offset=float2(seed*4.59,seed*7.25);
-       float2 uvX=i.ws.zy*float2(1.19,.89)+offset;
-       float2 uvZ=i.ws.xy*float2(1.19,.89)+offset+float2(.218,.477);
+       float2 uvX=stable.zy*float2(1.19,.89)+offset+frac(float2(i.root.y,0.)*float2(1.19,.89));
+       float2 uvZ=stable.xy*float2(1.19,.89)+offset+frac(float2(i.root.x,0.)*float2(1.19,.89))+float2(.218,.477);
        half3 barkX=tex2D(_Bark,uvX).rgb;
        half3 barkZ=tex2D(_Bark,uvZ).rgb;
-       half2 blend=n.xz*n.xz;
-       blend*=blend;
-       half weight=(blend.x+.012)/(blend.x+blend.y+.024);
-       checkUV=weight>.5?uvX:uvZ;
-       half3 bark=lerp(barkZ,barkX,weight);
+       // At the shoulder of a limb the smooth normal can be almost
+       // perpendicular to the real triangle. Trust the projected area there.
+       float3 wx=ddx(stable),wy=ddy(stable);
+       float3 crossN=cross(wx,wy);
+       float area=max(1.e-12,length(crossN));
+       half3 face=abs(crossN/area);
+       half3 w=face*lerp(abs(n),face,.39);
+       w=w*w+face*face*.034;
+       w/=max(.00001,w.x+w.y+w.z);
+       float2 uvY=stable.xz*float2(1.02,1.12)+offset+frac(i.root*float2(1.02,1.12))+float2(.594,.242);
+       half3 barkY=tex2D(_Bark,uvY).rgb;
+       checkUV=w.y>max(w.x,w.z)?uvY:w.x>w.z?uvX:uvZ;
+       half3 bark=barkZ*w.z+barkX*w.x+barkY*w.y;
        // XY comes from the original Blender ring. Convert to cyclic U
        // per-fragment, avoiding a stripe at atan2's +/-pi boundary.
        float along=smoothstep(.007,.043,length(i.leaf.xy))*step(i.leaf.w,-.5);
@@ -313,6 +413,15 @@ SubShader {
        float2 gradX=ddx(dry),gradY=ddy(dry);
        gradX.x-=round(gradX.x);
        gradY.x-=round(gradY.x);
+       // Reject a collapsed cylindrical chart or a seam that spans an
+       // implausible arc. The test is in metres, independent of screen zoom.
+       float det=abs(gradX.x*gradY.y-gradX.y*gradY.x);
+       float fit=det/area;
+       float2 tx=gradX*wy.x-gradY*wx.x;
+       float2 ty=gradX*wy.y-gradY*wx.y;
+       float2 tz=gradX*wy.z-gradY*wx.z;
+       float stretch=(dot(tx,tx)+dot(ty,ty)+dot(tz,tz))/max(1.e-15,det*area);
+       along*=smoothstep(.26,.61,fit)*(1.-smoothstep(3.9,6.4,fit))*(1.-smoothstep(4.9,9.6,stretch));
        bark=lerp(bark,tex2Dgrad(_Bark,dry,gradX,gradY).rgb,along);
        if(along>.5)checkUV=axis;
        half textureLight=dot(bark,half3(.33,.59,.08));
@@ -327,7 +436,7 @@ SubShader {
            c=half3(.187,.149,.103);
        }
        if(_LMBarkReady>.5){
-          half r=lerp(tex2D(_LMBarkRough,uvZ).r,tex2D(_LMBarkRough,uvX).r,weight);
+          half r=tex2D(_LMBarkRough,uvZ).r*w.z+tex2D(_LMBarkRough,uvX).r*w.x+tex2D(_LMBarkRough,uvY).r*w.y;
           r=lerp(r,tex2Dgrad(_LMBarkRough,dry,gradX,gradY).r,along);
           rough=lerp(kind==1?.66:.545,.92,saturate(r))-.213*_LMWet;
        }
@@ -371,7 +480,7 @@ SubShader {
        c*=.58+.42*smoothstep(.003,.069,h);
        if(qa!=9){
            float reliefM=relief*(kind==1?.00046:.00119)*i.growth.w;
-           n=plantRelief(i.ws,n,reliefM);
+           n=plantRelief(stable,n,reliefM);
        }
        half3 eye=normalize(_WorldSpaceCameraPos-i.ws);
        half gleam=pow(saturate(dot(n,normalize(eye+light))),lerp(40.,10.,rough));
@@ -390,8 +499,8 @@ SubShader {
     }
     if(qa==1)c=.38;
     half3 ambient=groveSky(skyUp);
-    c*=ambient+_LightColor0.rgb*(sun+transmission)*(.10+.90*shadow);
-    return half4(aerial(c,i.ws),1);
+    c*=ambient+_LightColor0.rgb*(sun*(.10+.90*shadow)+transmission*shadow);
+    return half4(aerial(c,i.ws),edge178);
   }
   ENDCG
  }
@@ -405,10 +514,16 @@ SubShader {
   #pragma vertex vdepth
   #pragma fragment fdepth
   #pragma multi_compile_instancing
+  #pragma multi_compile_local _ LM_PLANT_179
   #pragma multi_compile_shadowcaster
   struct DepthOutput {float4 pos:SV_POSITION;float4 state:TEXCOORD0;float4 blade:TEXCOORD1;};
   DepthOutput vdepth(Input v){
     UNITY_SETUP_INSTANCE_ID(v);
+    #if defined(LM_PLANT_179)
+        // Grove validates every source vertex of all seven models.
+        v.tint.a=6./255.;
+        v.leaf.zw=0.;
+    #endif
     DepthOutput o;
     float2 root=unity_ObjectToWorld._m03_m23;
     float3 p=moveBranch(v);
@@ -421,12 +536,20 @@ SubShader {
     bool leaf=v.tint.a>.0098&&v.tint.a<.014;
     bool stalk=v.leaf.w< -1.5;
     float plane=leaf?v.leaf.w:(stalk&&v.leaf.w< -2.5?1.:0.);
-    o.state=float4(coverage,(leaf||stalk)?v.leaf.z:0.,groveSeed(root),v.tint.a>.01765?-1.:plane);
+    bool floral=leaf && bookCup(v.leaf.z) && all(abs(root-float2(74.474,-64.169))<.058);
+    o.state=float4(coverage,(leaf||stalk)?v.leaf.z:0.,groveSeed(root),floral?-2.:v.tint.a>.01765?-1.:plane);
     return o;
   }
   half4 fdepth(DepthOutput i):SV_Target{
+    #if defined(LM_PLANT_179)
+        // Keep state.x including the orthographic shadow path.
+        i.state.yw=float2(0.,-1.);
+        i.blade.zw=0.;
+    #endif
     if(i.state.x<.99999)clip(i.state.x-stipple(i.pos.xy));
-    if(i.state.w<-.5)clip(tex2D(_LMPineAlpha,i.blade.xy).r-.39);
+    float2 dx=ddx(i.blade.xy),dy=ddy(i.blade.xy);
+    UNITY_BRANCH if(i.state.w< -1.5)rosette(i.blade.xyz,dx,dy);
+    else if(i.state.w<-.5)clip(tex2Dgrad(_LMPineAlpha,i.blade.xy,dx,dy).r-.39);
     shed(i.state.y,i.state.z,max(0.,i.state.w));
     bladeEdge(i.blade);
     return 0;

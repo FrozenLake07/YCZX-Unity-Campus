@@ -4,7 +4,6 @@
 // These are vertex attributes, never sRGB data. The four colours below are in sRGB.
 half4 lmWillow(float3 p,float3 n,half3 v,half3 l,half sh,half3 uvSlot,float dist)
 {
-    clip(2.5-_LMSeason);
     int test=(int)(_LMTest17+.5);
     float2 uv=uvSlot.xy;
     float2 du=ddx(uv),dv=ddy(uv);

@@ -9,6 +9,7 @@ SubShader {
   #pragma vertex vert
   #pragma fragment frag
   #include "Luming.cginc"
+  #include "DaySky178.cginc"
   #include "LakeContact.cginc"
 
   sampler2D _LakeMirror, _WaterSlope, _WaterBank;

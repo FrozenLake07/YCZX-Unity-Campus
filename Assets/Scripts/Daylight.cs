@@ -28,10 +28,10 @@ public sealed class Daylight:MonoBehaviour {
         if(!file)return;
         try{
             var data=file.GetData<byte>();
-            // Accept the legacy atlas as well. The three new hall views are
-            // appended after the original facade and vehicle probes.
+            // 0-10 facade and cars, 11-13 lake, 14-21 close doors and courts.
+            // Legacy arrays remain valid and skip the extra volumes.
             int slices=data.Length/size;
-            if((slices!=11&&slices!=14)||data.Length!=size*slices)
+            if((slices!=11&&slices!=14&&slices!=22)||data.Length!=size*slices)
                 throw new System.IO.InvalidDataException("LMGlass");
             glass=new Texture2DArray(1024,512,slices,TextureFormat.RGBA32,true,true){
                 name="Luming reflected campus",filterMode=FilterMode.Trilinear,

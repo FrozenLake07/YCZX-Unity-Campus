@@ -4,7 +4,6 @@
 // layout stores normalized fan coordinates and a four-colour palette index.
 half4 lmMaple(float3 p,float3 n,half3 v,half3 l,half sh,half3 chart,float dist)
 {
-    clip(2.5-_LMSeason);
     int test=(int)(_LMTest17+.5);
     float2 uv=chart.xy;
     float2 q=(uv-float2(.5,.236))/float2(.584,.749);

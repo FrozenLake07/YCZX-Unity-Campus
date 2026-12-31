@@ -26,6 +26,7 @@ public sealed class Meadow : MonoBehaviour
     {
         public Mesh model;
         public int live, triangles;
+        public float reach179;
         public readonly Matrix4x4[] copies = new Matrix4x4[Limit];
     }
     readonly Plane[] planes = new Plane[6];
@@ -49,19 +50,117 @@ public sealed class Meadow : MonoBehaviour
             return (m&0xffffff)/16777216f;
         }
     }
+    // GR11 lawn forms 0..6 have a separate tip triangle above a two-face
+    // lower section. Join only the two EXACT shared positions on its seam.
+    // Keep all triangles, their winding, and the colours of both endpoints.
+    static void Weld179(ref Vector3[] src,ref Color32[] green,List<Vector4> dry,int[] faces)
+    {
+        int n=src.Length;
+        var seam=new Dictionary<Vector3,int>(n/3);
+        for(int t=0;t<faces.Length;t+=3){
+            int lows=0;
+            for(int k=t;k<t+3;k++)if(src[faces[k]].y<=.007f)lows++;
+            if(lows!=1)continue;
+            for(int k=t;k<t+3;k++){
+                int j=faces[k];
+                if(src[j].y>.007f)seam[src[j]]=j;
+            }
+        }
+        var parent=new int[n];
+        for(int i=0;i<n;i++)parent[i]=i;
+        for(int t=0;t<faces.Length;t+=3){
+            int a=faces[t],b=faces[t+1],c=faces[t+2];
+            if(src[a].y>src[c].y){int j=c;c=a;a=j;}
+            if(src[b].y>src[c].y){int j=c;c=b;b=j;}
+            if(src[a].y<=.007f||src[b].y<=.007f)continue;
+            if(!seam.TryGetValue(src[a],out int left)||!seam.TryGetValue(src[b],out int right))continue;
+            if(a==left||b==right||left==right)continue;
+            parent[a]=left;parent[b]=right;
+            green[left]=Color32.Lerp(green[left],green[a],.48f);
+            green[right]=Color32.Lerp(green[right],green[b],.48f);
+            dry[left]=Vector4.Lerp(dry[left],dry[a],.48f);
+            dry[right]=Vector4.Lerp(dry[right],dry[b],.48f);
+        }
+        int count=0;
+        var remap=new int[n];
+        for(int i=0;i<n;i++)if(parent[i]==i){
+            remap[i]=count;
+            src[count]=src[i];green[count]=green[i];dry[count]=dry[i];
+            count++;
+        }
+        for(int j=0;j<faces.Length;j++)faces[j]=remap[parent[faces[j]]];
+        Array.Resize(ref src,count);
+        Array.Resize(ref green,count);
+        dry.RemoveRange(count,n-count);
+    }
+
+    // In GR11 the lower triangle runs right -> left -> shoulder. The cap
+    // runs right shoulder -> left shoulder -> tip. Store both blade station
+    // and lateral position in the existing pivot.w. No new vertex stream.
+    const float Left=1f,Right=3f,Spine=5f;
+    static Vector4 Pivot(Vector3 root,float code)
+    {
+        return new Vector4(root.x,root.y,root.z,code);
+    }
+    static void Roots179(Vector3[] src,int[] faces,List<Vector4> foot)
+    {
+        for(int t=0;t<faces.Length;t+=3){
+            int a=faces[t],b=faces[t+1],c=faces[t+2];
+            if(src[a].y>src[c].y){int j=a;a=b;b=c;c=j;}
+            if(src[b].y>src[c].y){int j=b;b=a;a=c;c=j;}
+            if(src[a].y>.007f||src[b].y>.007f)continue;
+            var p=(src[a]+src[b])*.5f;
+            foot[a]=Pivot(p,Right);foot[b]=Pivot(p,Left);foot[c]=Pivot(p,Spine+1f);
+        }
+        // Recurve only the welded pair. Both shoulders rotate about the
+        // same centre so the V does not separate under the wind load.
+        for(int t=0;t<faces.Length;t+=3){
+            int a=faces[t],b=faces[t+1],c=faces[t+2];
+            if(src[a].y>src[c].y){int j=a;a=b;b=c;c=j;}
+            if(src[b].y>src[c].y){int j=b;b=a;a=c;c=j;}
+            if(src[a].y<=.007f||src[b].y<=.007f)continue;
+            if(foot[a].w<.5f&&foot[b].w<.5f)continue;
+            Vector3 p=foot[a].w>.5f?foot[a]:foot[b];
+            Vector3 mid=.5f*(src[a]+src[b]),edge=.5f*(src[a]-src[b]);
+            Vector3 axis=src[c]-p;
+            float station=Mathf.Clamp((mid.y-p.y)/axis.y,.3f,.77f);
+            float turn=Fraction(c+397)*2f-1f;
+            // Vary the shoulder height along the existing arc and turn the
+            // upper portion of the ribbon away from its basal plane.
+            mid=Vector3.Lerp(mid,p+axis*station,.16f+.12f*turn);
+            mid.y+=axis.y*(.035f+.026f*turn);
+            edge=edge*(1.11f-.09f*turn)+Vector3.Cross(Vector3.up,edge)*(.46f*turn);
+            src[a]=mid+edge;src[b]=mid-edge;
+            foot[a]=Pivot(p,Right+station);foot[b]=Pivot(p,Left+station);
+            foot[c]=Pivot(p,Spine+1f);
+        }
+    }
+
+    // A conservative transformed box includes the mesh's wind allowance.
+    // The component-wise absolute matrix also works on mirrored banks.
+    static Vector3 Extents179(Matrix4x4 m,Vector3 e)
+    {
+        return new Vector3(
+            Mathf.Abs(m.m00)*e.x+Mathf.Abs(m.m01)*e.y+Mathf.Abs(m.m02)*e.z,
+            Mathf.Abs(m.m10)*e.x+Mathf.Abs(m.m11)*e.y+Mathf.Abs(m.m12)*e.z,
+            Mathf.Abs(m.m20)*e.x+Mathf.Abs(m.m21)*e.y+Mathf.Abs(m.m22)*e.z);
+    }
+
     // Fold only isolated living blades whose basal pair sits at ground level.
     // Stalks, connected plants, flowers and fallen leaves retain their topology.
     // The existing endpoints are retained. Extra vertices model the arched
     // cross-section, so the ridge catches side light without moving the root.
-    static Mesh Blades(string name,Vector3[] src,Color32[] green,List<Vector4> autumn,int[] faces)
+    static Mesh Blades(string name,Vector3[] src,Color32[] green,List<Vector4> autumn,int[] faces,bool lawn=false)
     {
-        var pos=new List<Vector3>(src);
+        if(lawn)Weld179(ref src,ref green,autumn,faces);
         var color=new List<Color32>(green);
         var dry=new List<Vector4>(autumn);
         var foot=new List<Vector4>(src.Length*2);
         var idx=new List<int>(faces.Length*3);
         var use=new int[src.Length];
         for(int i=0;i<src.Length;i++)foot.Add(Vector4.zero);
+        if(lawn)Roots179(src,faces,foot);
+        var pos=new List<Vector3>(src);
         foreach(int j in faces)use[j]++;
         void Face(int a,int b,int c){idx.Add(a);idx.Add(b);idx.Add(c);}
         int Add(int low,int high,Vector3 p,Vector4 origin,float side){
@@ -87,16 +186,17 @@ public sealed class Meadow : MonoBehaviour
             if(edge.sqrMagnitude<.00000001f||edge.sqrMagnitude>.00045f){
                 Face(a,b,tip);continue;
             }
-            var origin=new Vector4(centre.x,centre.y,centre.z,1f);
-            foot[a]=foot[b]=foot[tip]=origin;
+            var origin=Pivot(centre,Left);
+            foot[a]=origin;foot[b]=Pivot(centre,Right);foot[tip]=Pivot(centre,Spine+1f);
             float size=edge.magnitude;
             Vector3 fold=Vector3.Cross(axis,edge).normalized*size;
-            // The ridge and midpoints curve up before the original tip.
-            Vector3 mid=centre+axis*.52f+Vector3.up*axis.y*.125f;
-            Vector3 half=edge*.34f;
-            int left=Add(a,tip,mid-half,origin,1f);
-            int right=Add(b,tip,mid+half,origin,1f);
-            int rib=Add(a,tip,mid+fold*.16f,origin,2f);
+            float turn=2f*Fraction(tip+73)-1f;
+            float station=.49f+.078f*turn;
+            Vector3 mid=centre+axis*(station-.09f)+Vector3.up*axis.y*(.19f+.05f*turn);
+            Vector3 half=edge*(.36f-.031f*turn)+fold*(.104f*turn);
+            int left=Add(a,tip,mid-half,origin,Left+station);
+            int right=Add(b,tip,mid+half,origin,Right+station);
+            int rib=Add(a,tip,mid+fold*(.213f-.048f*turn),origin,Spine+station);
             Face(a,b,rib);Face(a,rib,left);Face(b,right,rib);
             Face(left,rib,tip);Face(rib,right,tip);
         }
@@ -125,7 +225,7 @@ public sealed class Meadow : MonoBehaviour
             if(a>=n)throw new InvalidDataException("Grass vertex index");
             tris[j]=a;
         }
-        return Blades("林下 · "+index.ToString("D2"),pos,main,dried,tris);
+        return Blades("林下 · "+index.ToString("D2"),pos,main,dried,tris,index<7);
     }
     // Only extend the eight lawn faces if the exported root positions and
     // normals match the mirror pool profile. No walkable surface is changed.
@@ -134,6 +234,7 @@ public sealed class Meadow : MonoBehaviour
     const float Strip=(Inner-PathHalf)/5.5f;
     int supportedFaces;
     Form[] bankForms;
+    readonly List<Bounds> bankBounds179=new List<Bounds>(48);
     readonly List<Sample> bank=new List<Sample>(48);
     static Vector3 Outward(int side)
     {
@@ -152,7 +253,8 @@ public sealed class Meadow : MonoBehaviour
         supportedFaces|=1<<(side*2+((eastWest?z:x)>0?1:0));
     }
     // A small library of three rectangular meshes and one wedge is shared by
-    // all banks. Sample the sloping area uniformly, including the mitre cuts.
+    // all banks. Sample by sloping area, including the mitre cuts, then
+    // gather neighbouring stems without crossing a strip edge.
     static Form GrassStrip(int shape,float length)
     {
         bool wedge=shape==3;
@@ -171,11 +273,13 @@ public sealed class Meadow : MonoBehaviour
             t=.008f+.984f*t;
             float width=lo+t*extra;
             float lateral=Fraction(s+1)*(width-(wedge?.028f:0f));
+            float drift=Mathf.Sin(19f*lateral+7.4f*t+shape)*Mathf.Sin(33f*t-6f*lateral);
+            lateral+=.023f*drift*Mathf.Clamp01(Mathf.Min(lateral,width-(wedge?.028f:0f)-lateral)*23f);
             float u=lateral-.5f*(lo+.5f*extra),w=(t-.5f)*length;
             float angle=Fraction(s+2)*Mathf.PI;
             float halfWidth=.0023f+.0025f*Fraction(s+3);
             var edge=new Vector3(Mathf.Cos(angle)*halfWidth,0,Mathf.Sin(angle)*halfWidth);
-            float height=.027f+.038f*Fraction(s+4);
+            float height=(.027f+.038f*Fraction(s+4))*(1f+.132f*drift);
             var foot=new Vector3(u,-.0016f,w);
             var tip=new Vector3(u+.028f*(Fraction(s+5)-.5f),height,w+height*(.56f*Fraction(s+6)-.52f));
             float value=.82f+.32f*Fraction(s+7);
@@ -210,7 +314,11 @@ public sealed class Meadow : MonoBehaviour
                 var m=Matrix4x4.identity;
                 m.SetColumn(0,across);m.SetColumn(1,up);m.SetColumn(2,down);
                 m.SetColumn(3,new Vector4(root.x,root.y,root.z,1));
-                bank.Add(new Sample{xf=m,type=j==5?3:(side*2+sign+1+j)%3});
+                int type=j==5?3:(side*2+sign+1+j)%3;
+                bank.Add(new Sample{xf=m,type=type});
+                var local179=bankForms[type].model.bounds;
+                bankBounds179.Add(new Bounds(m.MultiplyPoint3x4(local179.center),
+                                             2f*Extents179(m,local179.extents)));
             }
         }
     }
@@ -232,10 +340,16 @@ public sealed class Meadow : MonoBehaviour
                 if(n<=0||n>=65536||t<1||t>250000||copies<0||copies>total-Total)throw new InvalidDataException("Grass dimensions");
                 var plant=Plant(br,i,n,t);
                 forms[i]=new Form{model=plant,triangles=(int)plant.GetIndexCount(0)/3};
+                // Maximum transformed radius for this form. Only 15
+                // values persist, with no added storage per instance.
+                var local179=plant.bounds;
+                var extent179=Vector3.Max(local179.max,-local179.min);
+                float reachSquared179=0f;
                 for(int j=0;j<copies;j++){
                     Matrix4x4 m=Matrix4x4.identity;
                     for(int r=0;r<3;r++)for(int c=0;c<4;c++)m[r,c]=br.ReadSingle();
                     Vector3 root=m.GetColumn(3);
+                    reachSquared179=Mathf.Max(reachSquared179,Extents179(m,extent179).sqrMagnitude);
                     CheckBank(root,m);
                     int key=Id(Grid(root.x),Grid(root.z));
                     if(!tiles.TryGetValue(key,out Tile cell)){
@@ -245,6 +359,7 @@ public sealed class Meadow : MonoBehaviour
                     cell.box.Encapsulate(root);
                     cell.clumps.Add(new Sample{xf=m,type=i,weight=Fraction(Total++)});
                 }
+                forms[i].reach179=Mathf.Sqrt(reachSquared179)+.04f;
             }
             if(stream.Position!=stream.Length||Total!=total)throw new InvalidDataException("Grass byte count");
         }
@@ -284,18 +399,29 @@ public sealed class Meadow : MonoBehaviour
                     float keep=q==0?(root.type<5?.28f:.49f):(root.type<5?.69f:.84f);
                     if(root.weight>keep)continue;
                 }
-                var f=forms[root.type];f.copies[f.live++]=m;
+                // A visible five-metre cell can straddle either side of
+                // the frustum. Exclude only a wholly exterior clump, including
+                // its wind envelope. Keep the same distance and tier masks.
+                var f=forms[root.type];
+                float margin179=-f.reach179;
+                var at179=new Vector3(m.m03,m.m13,m.m23);
+                if(planes[0].GetDistanceToPoint(at179)<margin179 ||
+                   planes[1].GetDistanceToPoint(at179)<margin179 ||
+                   planes[2].GetDistanceToPoint(at179)<margin179 ||
+                   planes[3].GetDistanceToPoint(at179)<margin179)continue;
+                f.copies[f.live++]=m;
                 if(f.live==Limit)Draw(f);
             }
         }
         foreach(var f in forms)if(f.live!=0)Draw(f);
         if(q<1||bankForms==null||Mathf.Abs(p.z-PoolZ)>Outer+far||Mathf.Abs(p.x)>Outer+far)return;
         float radius=far+2.05f;
-        foreach(Sample patch in bank){
+        for(int j=0;j<bank.Count;j++){
+            Sample patch=bank[j];
             var m=patch.xf;
             Vector3 root=m.GetColumn(3);
             if((root-p).sqrMagnitude>radius*radius)continue;
-            var bounds=new Bounds(root,new Vector3(3.64f,1.36f,3.64f));
+            var bounds=bankBounds179[j];
             if(!GeometryUtility.TestPlanesAABB(planes,bounds))continue;
             var f=bankForms[patch.type];f.copies[f.live++]=m;
         }

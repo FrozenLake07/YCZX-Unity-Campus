@@ -58,6 +58,11 @@ float3 westBend(float2 root,float3 p){
                  (x< -100.?1.87:x< -79.?2.25:x< -57.?2.37:x< -49.?1.82:
                    x< -42.?2.69:1.93);
     float2 span=x< -79.?float2(1.94,3.70):float2(2.95,4.90);
+    // LM179 L29 lamp crown. Share the same bounded offset and derivatives for the
+    // crown, wood, camera depth, shadows and the far canopy card.
+    if(all(abs(root-float2(-38.080,-162.349))<.002)){
+        a=0.74;span.x=1.84;
+    }
     float2 t=saturate((float2(p.y,d*(p.z-root.y))-float2(6.2,1.4))/span);
     float2 mask=t*t*(3.-2.*t);
     float2 slope=6.*t*(1.-t)/span;
@@ -72,14 +77,15 @@ half3 westLeaf(half3 base,float2 root,float3 ws,half seed,half varied,half top){
     float patches=sin(ws.x*1.23+ws.y*1.97+seed*3.1)*sin(ws.z*2.1-ws.y*1.11);
     half south=step(root.y,-155.);
     half inner=smoothstep(56.,76.,-root.x);
-    half phase=lerp(lerp(.291,.865,south),lerp(.644,.478,south),inner);
+    // LM179 west pigment
+    half phase=lerp(lerp(.309,.781,south),lerp(.601,.503,south),inner);
     float limb=sin(ws.x*.67-ws.y*.87+seed*3.75)*cos(ws.z*.98+ws.y*.65);
     phase+=lerp(.124,.152,inner)*treeWave+.31*patches+.138*limb+
-           .33*(varied-.5)+.18*(top-.5);
-    half3 albedo=lerp(half3(.048,.131,.024),half3(.153,.209,.051),smoothstep(.01,.32,phase));
-    albedo=lerp(albedo,half3(.548,.349,.053),smoothstep(.29,.52,phase));
-    albedo=lerp(albedo,half3(.425,.137,.054),smoothstep(.53,.79,phase));
-    albedo=lerp(albedo,half3(.309,.062,.048),smoothstep(.69,1.,phase));
+           .407*(varied-.5)+.137*(top-.5);
+    half3 albedo=lerp(half3(.078,.111,.059),half3(.155,.169,.093),smoothstep(.01,.32,phase));
+    albedo=lerp(albedo,half3(.339,.234,.116),smoothstep(.29,.52,phase));
+    albedo=lerp(albedo,half3(.268,.145,.107),smoothstep(.53,.79,phase));
+    albedo=lerp(albedo,half3(.211,.097,.083),smoothstep(.69,1.,phase));
     return lerp(base,albedo*(.819+.302*varied+.083*seed),.879);
 }
 // The card and the solid tree share a root. Compute the same transition in
@@ -104,13 +110,8 @@ float groveSeed(float2 root){
     p+=dot(p,p.yzx+19.19);
     return frac((p.x+p.y)*p.z);
 }
-// Wind stays inside the X-only clearance reserved along cropped facades.
-float crownWind(float3 p){
-    if(_LMTest17>1.5)return 0.;
-    float a=_Time.y*1.39+dot(p.xz,float2(.38,.81));
-    float b=_Time.y*.68+dot(p.xz,float2(.52,-.19))+.41*p.y;
-    return .68*sin(a)+.32*sin(b);
-}
+#include "Wind180.cginc"
+float crownWind(float3 p){return lmCrown180(p,_LMTest17);}
 half3 groveSky(half up){
     half3 sky=lerp(half3(.368,.434,.512),half3(.605,.656,.723),_LMCloud);
     sky*=lerp(half3(1,1,1),half3(.786,.697,.711),_Dusk);

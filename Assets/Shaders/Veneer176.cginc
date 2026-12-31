@@ -43,7 +43,7 @@ float2 lmOakCoordinates(int k,float3 p,half3 n){
     }
     return float2(.23,.1)+wood*float2(1./.954,1./1.832);
 }
-void lmVeneer(int k,float3 p,half3 n,half3 v,inout half3 b,
+void lmVeneer(int k,float3 p,half3 n,half3 v,inout float2 grainUV,inout half3 b,
         inout half rough,inout half2 slope,inout half f0,inout half3 indirect){
     if(k==248){
         float2 q=p.xz+float2(.27,.76)*p.y;
@@ -54,6 +54,7 @@ void lmVeneer(int k,float3 p,half3 n,half3 v,inout half3 b,
         return;
     }
     float2 q=lmOakCoordinates(k,p,n);
+    grainUV=q.yx*float2(1.832,.954);
     half3 base=LM_WRAP(_VeneerBase,q).rgb;
     half2 raw=LM_WRAP(_VeneerNormal,q).rg-.5;
     half mask=LM_ROUGH(9,q).r;

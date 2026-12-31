@@ -9,6 +9,7 @@ UNITY_DECLARE_TEX2D_NOSAMPLER(_AfterSky);
 float4 _After;
 float _Dusk, _LMRange, _LMQuality, _LMNight, _LMCloud, _LMMist, _LMWet, _LMSnow, _LMSeason, _LMLit, _LMOrb;
 float2 mapUV(float3 p){return p.xz*(1.0/512.0)+float2(.5,.59375);}
+float _LMClearDay179;
 half3 hazeTint(){
     half3 c=lerp(half3(.654,.719,.804),half3(1.01,.642,.434),_Dusk);
     c=lerp(c,half3(.475,.541,.606)+.196*_LMSnow,.88*_LMCloud);
@@ -66,7 +67,8 @@ half3 aerial(half3 col,float3 p){
     // Integrate a shallower ground haze layer along high aerial sight lines.
     float optical=max(0.,max(_WorldSpaceCameraPos.y,p.y)-32.)*lerp(.0125,.044,smoothstep(42.,156.,_WorldSpaceCameraPos.y));
     float pathDensity=optical<.0001 ? 1. : (1.-exp(-optical))/max(.0001,optical);
-    float fog=1-exp2(-max(d-5,0)*(pathDensity*(.00092+.00119*farField+.0016*_Dusk)+_LMMist*.028));
+    float aerosol179=1.-_LMClearDay179*(1.-smoothstep(110.,251.,d));
+    float fog=1-exp2(-max(d-5,0)*(pathDensity*(aerosol179*(.00092+.00119*farField)+.0016*_Dusk)+_LMMist*.028));
     fog=max(fog,smoothstep(.71*_LMRange,_LMRange,d));
     return lerp(col,hazeTint()*(1+glow*.23*(1-_LMCloud)),fog);
 }

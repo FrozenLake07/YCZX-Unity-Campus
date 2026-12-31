@@ -10,6 +10,13 @@ using UnityEngine.UI;
 // Separate player built only by CampusBuilder.BuildQA. Not part of the normal player.
 [DefaultExecutionOrder(1500)]
 public sealed class CampusQA : MonoBehaviour {
+    // Make the shader time origin identical for the optimisation A/B renders,
+    // including rain on glass. This mode is unavailable in normal builds.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void LockComparisonTime(){
+        if(Walk.HasArg("-stillClock179"))Time.captureFramerate=30;
+    }
+
     Walk walk;
     CharacterController cc;
     string dir;
@@ -18,11 +25,116 @@ public sealed class CampusQA : MonoBehaviour {
     }
     void Log(string s){Debug.Log("VERIFY "+s);File.AppendAllText(Path.Combine(dir,"run.txt"),s+"\n");}
     void Place(Vector3 p){cc.enabled=false;transform.position=p+Vector3.up*.058f;cc.enabled=true;}
+    // The visual bollards and the canopy footings changed in 17.9.
+    // Walk each lane with the real controller, without camera or input scripting.
+    void Access179(){
+        foreach(int dir in new[]{-1,1}){
+            foreach(float x in new[]{-25.04f,-23f,-20.96f,-24.02f,-21.98f,-24.42f,-23.62f,-22.38f,-21.58f}){
+                bool gap=x!=-25.04f&&x!=-23f&&x!=-20.96f;
+                var start=new Vector3(x,-.404f,-148.166f-dir);
+                Place(start);
+                cc.Move(Vector3.down*.145f);
+                float lateral=0, rise=-1, floor=1;
+                // Continue pushing after contact to catch capsule auto-step.
+                bool hit=false;
+                for(int j=0;j<50;j++){
+                    walk.WestStep179();
+                    var mask=cc.Move(new Vector3(0,-.06f,.04f*dir));
+                    var pos=transform.position;
+                    lateral=Mathf.Max(lateral,Mathf.Abs(pos.x-start.x));
+                    floor=Mathf.Min(floor,pos.y);
+                    rise=Mathf.Max(rise,pos.y);
+                    if((mask&CollisionFlags.Sides)!=0)hit=true;
+                }
+                walk.ClearWest179();
+                float travel=dir*(transform.position.z-start.z);
+                bool pass=gap?(!hit&&travel>1.965f&&lateral<.035f&&cc.isGrounded&&floor>-.55f&&rise<-.29f)
+                             :(hit&&travel>.38f&&travel<.69f&&rise<-.24f);
+                Log($"WEST179 {x:F2} {dir} {(gap?"gap":"stone")} {(pass?"PASS":"FAIL")} moved={travel:F3} lateral={lateral:F3} floor={floor:F3} peak={rise:F3}");
+            }
+            foreach(float z in new[]{-204.03636f,-179.96364f}){
+                var start=new Vector3(149.187f,-.407f,z-dir*1.2f);
+                Place(start);cc.Move(Vector3.down*.145f);
+                float worst=0;
+                for(int j=1;j<=60;j++){
+                    cc.Move(new Vector3(0,-.06f,dir*.04f));
+                    worst=Mathf.Max(worst,Vector3.Distance(start+Vector3.forward*(dir*.04f*j),transform.position));
+                }
+                bool pass=cc.isGrounded&&worst<.12f;
+                Log($"APRON179 {z:F3} {dir} {(pass?"PASS":"FAIL")} max={worst:F3}");
+            }
+        }
+        // Match the retail walking speeds and 55 ms dt limit. Aim straight
+        // at each centre. Sliding off an edge is fine, automatic climbing isn't.
+        foreach(float x in new[]{-25.04f,-23f,-20.96f})
+        for(int k=0;k<8;k++){
+            int passed=0,contacts=0;
+            float highest=-1,furthest=0;
+            float ang=k*Mathf.PI*.25f;
+            var axis=new Vector3(Mathf.Round(Mathf.Cos(ang)),0,Mathf.Round(Mathf.Sin(ang))).normalized;
+            var start=new Vector3(x,-.404f,-148.166f)-axis;
+            foreach(float dt in new[]{1f/144f,1f/90f,1f/60f,1f/30f,.055f})
+            foreach(float speed in new[]{2.74f,5.63f}){
+                Place(start+Vector3.up*.61f);
+                for(int settle=0;settle<42;settle++)cc.Move(Vector3.down*.028f);
+                bool grounded=cc.isGrounded && transform.position.y<-.23f;
+                bool hit=false;
+                float peak=-1,fwd=0,down=-2.7f,near=5,original=cc.stepOffset;
+                int steps=Mathf.CeilToInt(2f/(speed*dt));
+                for(int j=0;j<steps;j++){
+                    if(cc.isGrounded)down=-2.7f;
+                    down=Mathf.Max(-29,down-19.6f*dt);
+                    walk.WestStep179();
+                    var mask=cc.Move((axis*speed+Vector3.up*down)*dt);
+                    var relative=transform.position-new Vector3(x,transform.position.y,-148.166f);
+                    near=Mathf.Min(near,relative.magnitude);
+                    hit|=(mask&CollisionFlags.Sides)!=0;
+                    peak=Mathf.Max(peak,transform.position.y);
+                    fwd=Mathf.Max(fwd,Vector3.Dot(axis,transform.position-start));
+                }
+                highest=Mathf.Max(highest,peak);
+                furthest=Mathf.Max(furthest,fwd);
+                if(hit)contacts++;
+                walk.ClearWest179();
+                // The curb top is at -0.258 m. Allow the controller skin,
+                // but also check planar separation from the stone centre.
+                if(grounded&&hit&&peak<-.23f&&near>.35f&&near<.58f&&fwd>.315f&&(k%2!=0||fwd<.69f)
+                  &&Mathf.Abs(cc.stepOffset-original)<.0001f)passed++;
+            }
+            Log($"PUSH179 {x:F2} {k} {(passed==10?"PASS":"FAIL")} contacts={contacts}/10 ok={passed}/10 peak={highest:F3} travel={furthest:F3}");
+        }
+        // Sample each vertical colliding tube above its base, clear of the treads.
+        foreach(float z in new[]{-204.03636f,-179.96364f})
+        foreach(float x in new[]{141.89642f,143.71899f,145.542f,149.187f}){
+            bool present=x<145f;
+            bool hit=Physics.Raycast(new Vector3(x+.43f,5.84f,z),Vector3.left,.86f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            Log($"POST179 {z:F3} {x:F3} {(present?"new":"old")} {(present==hit?"PASS":"FAIL")} hit={hit}");
+        }
+    }
     IEnumerator TrailsTest(){
         Physics.SyncTransforms();
         int passed=0,tried=0,steps=0;
-        Vector3[][] routes=Trails.Paths.Concat(AdminTrails.Paths).Concat(GroundTrails.Paths).ToArray();
-        string[] labels=Trails.Names.Concat(AdminTrails.Names).Concat(GroundTrails.Names).ToArray();
+        Vector3[][] routes=Trails.Paths.Concat(AdminTrails.Paths).Concat(GroundTrails.Paths).Concat(new Vector3[][]{
+            new Vector3[]{new Vector3(-52.37000f,-0.41150f,-9.36000f),new Vector3(-52.37000f,-0.41150f,-7.20000f),new Vector3(-52.01500f,0.00400f,-5.58000f),new Vector3(-52.01500f,0.00400f,-4.06000f),new Vector3(-51.77700f,0.00400f,-4.06000f),new Vector3(-51.77700f,0.00400f,0.80000f),new Vector3(-51.77700f,0.00400f,3.46400f)},
+            new Vector3[]{new Vector3(-51.89000f,-0.41150f,-9.36000f),new Vector3(-51.89000f,-0.41150f,-7.20000f),new Vector3(-51.89000f,0.00400f,-5.58000f),new Vector3(-51.89000f,0.00400f,-4.06000f),new Vector3(-51.77700f,0.00400f,-4.06000f),new Vector3(-51.77700f,0.00400f,-3.51500f),new Vector3(-52.38000f,0.00400f,-3.51500f),new Vector3(-54.74000f,0.00400f,-3.51500f),new Vector3(-55.92600f,0.00400f,-3.51500f)},
+            new Vector3[]{new Vector3(-51.38000f,-0.41150f,-9.36000f),new Vector3(-51.38000f,-0.41150f,-7.20000f),new Vector3(-51.38000f,0.00400f,-5.58000f),new Vector3(-51.38000f,0.00400f,-4.06000f),new Vector3(-51.77700f,0.00400f,-4.06000f),new Vector3(-51.77700f,0.00400f,0.41500f),new Vector3(-52.38000f,0.00400f,0.41500f),new Vector3(-54.74000f,0.00400f,0.41500f),new Vector3(-55.92600f,0.00400f,0.41500f)},
+            new Vector3[]{new Vector3(232.60000f,-0.33600f,16.73000f),new Vector3(234.10000f,-0.33600f,16.73000f),new Vector3(235.33000f,-0.07950f,16.73000f),new Vector3(238.50000f,-0.07950f,16.73000f)},
+            new Vector3[]{new Vector3(232.60000f,-0.33600f,13.90000f),new Vector3(234.10000f,-0.33600f,13.90000f),new Vector3(235.33000f,-0.07950f,13.90000f),new Vector3(238.50000f,-0.07950f,13.90000f)},
+            new Vector3[]{new Vector3(54.00000f,0.00000f,30.45000f),new Vector3(54.00000f,0.00000f,31.57000f),new Vector3(54.00000f,0.67000f,32.79000f),new Vector3(54.00000f,0.67000f,33.74000f),new Vector3(54.00000f,1.90000f,36.37000f),new Vector3(54.00000f,1.90500f,38.00000f),new Vector3(46.00000f,1.90500f,38.00000f)},
+            new Vector3[]{new Vector3(-84.00000f,-0.41100f,10.00000f),new Vector3(-75.00000f,-0.41100f,10.00000f)},
+            new Vector3[]{new Vector3(-97.00000f,-0.41100f,-13.00000f),new Vector3(-97.00000f,-0.41100f,1.00000f)},
+            new Vector3[]{new Vector3(-77.43493f,-0.41100f,-4.51672f),new Vector3(-74.39155f,-0.41100f,-3.52786f)},
+            new Vector3[]{new Vector3(-79.17863f,-0.41100f,-2.11672f),new Vector3(-77.29772f,-0.41100f,0.47214f)},
+            new Vector3[]{new Vector3(-82.00000f,-0.41100f,-1.20000f),new Vector3(-82.00000f,-0.41100f,2.00000f)},
+            new Vector3[]{new Vector3(-84.82137f,-0.41100f,-2.11672f),new Vector3(-86.70228f,-0.41100f,0.47214f)},
+            new Vector3[]{new Vector3(-86.56507f,-0.41100f,-4.51672f),new Vector3(-89.60845f,-0.41100f,-3.52786f)},
+            new Vector3[]{new Vector3(-86.56507f,-0.41100f,-7.48328f),new Vector3(-89.60845f,-0.41100f,-8.47214f)},
+            new Vector3[]{new Vector3(-84.82137f,-0.41100f,-9.88328f),new Vector3(-86.70228f,-0.41100f,-12.47214f)},
+            new Vector3[]{new Vector3(-82.00000f,-0.41100f,-10.80000f),new Vector3(-82.00000f,-0.41100f,-14.00000f)},
+            new Vector3[]{new Vector3(-79.17863f,-0.41100f,-9.88328f),new Vector3(-77.29772f,-0.41100f,-12.47214f)},
+            new Vector3[]{new Vector3(-77.43493f,-0.41100f,-7.48328f),new Vector3(-74.39155f,-0.41100f,-8.47214f)}
+        }).ToArray();
+        string[] labels=Trails.Names.Concat(AdminTrails.Names).Concat(GroundTrails.Names).Concat(new[]{"D02-A1","D02-A2","D02-A3","D30-F1","D30-F2","D24-B","A8-bloom","A8-piazza","A8-gap1","A8-gap2","A8-gap3","A8-gap4","A8-gap5","A8-gap6","A8-gap7","A8-gap8","A8-gap9","A8-gap10"}).ToArray();
         foreach(int j in Enumerable.Range(0,routes.Length))for(int backwards=0;backwards<=1;backwards++){
             var points=backwards==0?routes[j]:routes[j].Reverse().ToArray();
             string tag=(j<Trails.Paths.Length?"T"+j:j<Trails.Paths.Length+AdminTrails.Paths.Length?"A"+(j-Trails.Paths.Length):"G"+(j-Trails.Paths.Length-AdminTrails.Paths.Length))+(backwards==1?"-":"+");
@@ -48,6 +160,22 @@ public sealed class CampusQA : MonoBehaviour {
             steps+=moves;if(ok)passed++;
             if((tried%4)==0)yield return null;
         }
+        // Keep the former south opening closed and the higher return solid.
+        foreach(float elevation in new[]{.004f,3.804f,7.604f,11.404f,15.204f}){
+            // Step top is 0.301 m above storey zero. Same facade and x as in 17.9.
+            float tread1710=elevation+.297f;
+            Place(new Vector3(-55.07f,tread1710,-4.628f));
+            for(int j=0;j<64;j++)cc.Move(Vector3.back*.054f-Vector3.up*.05f);
+            Log($"WALL179 {elevation:F3} {(transform.position.z>-5.50f && transform.position.z<-4.90f && Mathf.Abs(transform.position.y-tread1710)<.16f?"PASS":"FAIL")} {transform.position:F3}");
+            foreach(float q in new[]{-56.53f,-55.07f,-54.31f,-53.7f,-52.86f}){
+                foreach(float dh in new[]{.95f,1.55f}){
+                    Vector3 start1710=new Vector3(q,elevation+dh,-6.32f);
+                    bool blocked1710=Physics.Raycast(start1710,Vector3.forward,out var barrier1710,1.21f,1<<15,QueryTriggerInteraction.Ignore);
+                    bool ok1710=blocked1710&&barrier1710.point.z>=-6.31f&&barrier1710.point.z<=-5.14f;
+                    Log($"PANEL1710 {elevation:F3} {q:F2} {dh:F2} {(ok1710?"PASS":"FAIL")} {barrier1710.point.z:F3}");
+                }
+            }
+        }
         var origins=new[]{new Vector3(132.6f,-.331f,-96.36f),new Vector3(138.25f,-.386f,-107.62f)};
         for(int j=0;j<2;j++){
             Place(origins[j]);for(int t=0;t<72;t++)cc.Move((j==0?Vector3.back:Vector3.right)*.045f-Vector3.up*.05f);
@@ -65,6 +193,7 @@ public sealed class CampusQA : MonoBehaviour {
             float progress=Vector3.Dot(transform.position-barrier.Item1,barrier.Item2);
             Log($"WALL176 {barrier.Item3} {(progress>.83f&&progress<2.45f&&cc.isGrounded?"PASS":"FAIL")} {progress:F3} pos={transform.position:F3}");
         }
+        Access179();
         bool wall=Physics.Raycast(new Vector3(12.31f,1.7f,-3.91f),Vector3.forward,2.4f);
         Log($"A1 {(!wall?"PASS":"FAIL")} centre should be open, wall={wall}");
         Log($"TRAILS {passed}/{tried} STEPS {steps}");
@@ -169,6 +298,131 @@ public sealed class CampusQA : MonoBehaviour {
             if(name.EndsWith(captureModes[i],StringComparison.Ordinal))return i+1;
         return 0;
     }
+    // QA-only motorized dolly. The same curve is sampled for scouts and finals.
+    // Travel is signed in the horizontal camera plane. All distances in metres.
+    [Serializable] sealed class Take179 : Plate {
+        public int frames;
+        public float rise,follow,curve,pan,tilt,begin,end;
+        public float fstop,nearLock,farLock;
+        public int rays;
+    }
+    [Serializable] sealed class Reel179 {public Take179[] views;}
+    // Finite aperture on the capture rig only. A frame is the central
+    // exposure plus symmetric pupil samples at the very same simulation time.
+    // Off-axis perspective keeps the plane of focus at the original pixels.
+    void Focus179(Take179 v, Lens lens,float u) {
+        if(v.rays<2)return;
+        if((v.rays&1)==0||v.rays>99||v.fstop<.80f||v.nearLock<.1f||v.farLock<.1f)
+            throw new InvalidDataException("Lens "+v.name);
+        var cam=walk.eye;
+        var mat=lens.film;
+        int pass=mat.FindPass("IRIS179");
+        if(pass<0)throw new InvalidOperationException("IRIS179");
+        var centre=cam.transform.position;
+        var eye=cam.transform;
+        var proj=cam.projectionMatrix;
+        float focalLength=.012f*proj.m11;
+        float radius=focalLength*.5f/v.fstop;
+        float p=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.16f,.86f,u));
+        float plane=1f/Mathf.Lerp(1f/v.nearLock,1f/v.farLock,p);
+        var save=RenderTexture.active;
+        bool write=GL.sRGBWrite;
+        var sum=RenderTexture.GetTemporary(surface.width,surface.height,0,
+                                           RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear,1);
+        try{
+            GL.sRGBWrite=false;RenderTexture.active=sum;
+            GL.Clear(false,true,Color.clear);
+            mat.SetFloat("_Iris179",1f/v.rays);
+            Graphics.Blit(surface,sum,mat,pass);
+            int pairs=v.rays/2;
+            for(int j=0;j<pairs;j++){
+                float r=radius*Mathf.Sqrt((j+.82f)/(pairs+.35f));
+                float phase=2.39996323f*j;
+                for(int sign=-1;sign<=1;sign+=2){
+                    float dx=r*Mathf.Cos(phase)*sign,dy=r*Mathf.Sin(phase)*sign;
+                    var offAxis=proj;
+                    offAxis.m02-=proj.m00*dx/plane;
+                    offAxis.m12-=proj.m11*dy/plane;
+                    eye.position=centre+eye.right*dx+eye.up*dy;
+                    cam.projectionMatrix=offAxis;
+                    GL.sRGBWrite=write;RenderTexture.active=save;
+                    cam.Render();
+                    GL.sRGBWrite=false;
+                    Graphics.Blit(surface,sum,mat,pass);
+                }
+            }
+            GL.sRGBWrite=surface.sRGB;
+            Graphics.Blit(sum,surface);
+        }finally{
+            eye.position=centre;
+            cam.ResetProjectionMatrix();
+            GL.sRGBWrite=write;RenderTexture.active=save;
+            RenderTexture.ReleaseTemporary(sum);
+        }
+    }
+    IEnumerator Shoot179(string path) {
+        foreach(var c in FindObjectsOfType<Canvas>())c.enabled=false;
+        var wait=new WaitForEndOfFrame();
+        var plan=JsonUtility.FromJson<Reel179>(File.ReadAllText(path));
+        bool scout=Walk.HasArg("-scout179"),raw=Walk.HasArg("-rgb179");
+        int fps=Mathf.Clamp(int.Parse(Option("-fps179","60")),24,120);
+        Time.captureFramerate=fps;
+        var eye=walk.eye.transform;
+        var lens=walk.eye.GetComponent<Lens>();
+        var rgb=raw&&!scout?new Texture2D(surface.width,surface.height,TextureFormat.RGB24,false):null;
+
+        int total=0;
+        foreach(var v in plan.views) {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(v.name,@"^[a-zA-Z][a-zA-Z0-9_]{1,43}$")
+               || v.frames<1 || v.frames>2400 || v.focus<=0 || v.fov<5 || v.fov>(v.name.StartsWith("bath")?124:92)
+               || v.dir.sqrMagnitude<.001f || v.tier!=2 || v.end<=v.begin)throw new InvalidDataException("Take "+v.name);
+            walk.SetQuality(v.tier);
+            walk.Climate.SetAuto(false);
+            walk.Climate.SetSeason(v.season);walk.Climate.SetTime(v.time);walk.Climate.SetWeather(v.weather);
+            walk.eye.fieldOfView=v.fov;walk.SetSightline(v.at.y);
+            Shader.SetGlobalFloat("_LMTest17",0);lens.ChannelPreview=false;
+            var front=v.dir.normalized;
+            var right=Vector3.Cross(Vector3.up,front).normalized;
+            var center=v.at+front*v.focus;
+            lens.ResetMeter();
+            int count=scout?5:v.frames;
+            var filename=Path.Combine(dir,v.name+".rgb");
+            using(var output=rgb?new FileStream(filename,FileMode.CreateNew,FileAccess.Write,FileShare.Read,1<<20,FileOptions.SequentialScan):null){
+                for(int i=0;i<count;i++){
+                    float u=Mathf.Lerp(v.begin,v.end,count==1?.5f:(float)i/(count-1));
+                    float s=Mathf.LerpUnclamped(u,Mathf.SmoothStep(0,1,u),.32f)-.5f;
+                    var delta=(right*v.travel+front*v.advance+Vector3.up*v.rise)*s+front*(v.curve*s*s);
+                    var target=center+delta*v.follow+(right*v.pan+Vector3.up*v.tilt)*s;
+                    eye.position=v.at+delta;
+                    eye.rotation=Quaternion.LookRotation(target-eye.position,Vector3.up)*Quaternion.AngleAxis(v.roll,Vector3.forward);
+                    if(i==0){
+
+                        for(int warm=0;warm<(v.weather>=2?fps*2:fps);warm++)yield return wait;
+                    }else if(scout)for(int j=0;j<8;j++)yield return wait;
+                    yield return wait;
+                    Focus179(v,lens,u);
+                    if(i==0 && v.rays>1)Log("IRIS179 "+v.name+" samples="+v.rays+" f="+v.fstop+" plane="+v.nearLock+".."+v.farLock);
+                    if(i==0||i==count/2||i==count-1)
+                        Log("DOLLY179 "+v.name+" "+i+" "+eye.position.ToString("F4")+" "+eye.forward.ToString("F5")+" vf="+walk.eye.fieldOfView+" t="+Time.time.ToString("F5"));
+                    if(output==null)Shot(v.name+"_"+i.ToString("D4"));
+                    else{
+                        var previous=RenderTexture.active;
+                        RenderTexture.active=surface;
+                        rgb.ReadPixels(new Rect(0,0,rgb.width,rgb.height),0,0,false);
+                        RenderTexture.active=previous;
+                        var bytes=rgb.GetRawTextureData();
+                        output.Write(bytes,0,bytes.Length);
+                    }
+                }
+            }
+            if(rgb && new FileInfo(filename).Length!=(long)surface.width*surface.height*3*count)throw new IOException(v.name);
+            total+=count;
+            Log("REEL179 "+v.name+" "+count+" fps="+fps+" AA="+QualitySettings.antiAliasing+" done");
+        }
+        if(rgb)Destroy(rgb);
+        Log("DOLLY DONE "+total);
+    }
+
     IEnumerator ShootPlan(string file){
         foreach(var u in FindObjectsOfType<Canvas>())u.enabled=false;
         var wait=new WaitForEndOfFrame();
@@ -177,12 +431,18 @@ public sealed class CampusQA : MonoBehaviour {
         bool film=Walk.HasArg("-glide");
         int count=0;
         if(film) Time.captureFramerate=30;
+        if(Walk.HasArg("-stillClock179")) {
+            if(Time.captureFramerate!=30||film)throw new InvalidDataException("Invalid A/B capture clock");
+            string[] flags={"-noPrime179","-plain179","-keepReadable179","-noAir179","-noGlint179","-noPlantFast179","-noLakeFast179"};
+            Log("FLAGS179 "+string.Join(",",flags.Where(Walk.HasArg)));
+        }
         foreach(var v in plan.views){
             if(!System.Text.RegularExpressions.Regex.IsMatch(v.name,@"^[a-zA-Z0-9_-]+$"))throw new InvalidDataException("Bad view name");
             walk.SetQuality(v.tier);walk.Climate.SetAuto(false);
             walk.Climate.SetSeason(v.season);walk.Climate.SetTime(v.time);walk.Climate.SetWeather(v.weather);
             walk.eye.fieldOfView=v.fov;
             walk.SetSightline(v.at.y);
+            if(!film)walk.eye.GetComponent<Lens>().ResetMeter();
             int mode=CaptureMode(v.name);
             Shader.SetGlobalFloat("_LMTest17",mode);
             walk.eye.GetComponent<Lens>().ChannelPreview=(mode>=3 && mode<=8) || (mode>=11 && mode<=13);
@@ -210,6 +470,7 @@ public sealed class CampusQA : MonoBehaviour {
                 count++;
             }else{
                 for(int j=0;j<9;j++)yield return wait;
+                if(Walk.HasArg("-stillClock179"))Log($"CLOCK179 {v.name} {Time.frameCount} {Time.timeAsDouble:F7}");
                 Shot(v.name);
             }
             Log($"PLAN {v.name} Q{v.tier} grass={cover.Visible} tris={cover.TriangleCount} draws={cover.Batches}");
@@ -264,6 +525,7 @@ public sealed class CampusQA : MonoBehaviour {
         walk.Climate.ResetDefaults();walk.JumpTo(0);
     }
     IEnumerator Start(){
+        if(Walk.HasArg("-fixed178"))Time.captureFramerate=30;
         walk=GetComponent<Walk>();cc=GetComponent<CharacterController>();
         dir=Path.GetFullPath(Option("-captureTo","captures"));Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir,"run.txt"),"");
@@ -299,6 +561,30 @@ public sealed class CampusQA : MonoBehaviour {
         captureActive=true;
         var wait=new WaitForEndOfFrame();
         for(int j=0;j<10;j++)yield return wait; if(Walk.HasArg("-tour")){yield return Movie();Application.Quit(0);yield break;}
+        if(Walk.HasArg("-mirrorTest179")){
+            Time.captureFramerate=30;
+            var lens=walk.eye.GetComponent<Lens>();
+            walk.Climate.SetAuto(false);
+            walk.Climate.SetTime(0);
+            walk.Climate.SetWeather(0);
+            foreach(int tier in new[]{1,2}){
+                walk.SetQuality(0);yield return wait;
+                walk.SetQuality(tier);
+                walk.eye.transform.position=new Vector3(24,2.1f,-191);
+                walk.eye.transform.LookAt(new Vector3(71,5,-184));
+                foreach(int season in new[]{1,3,2,0,1}){
+                    int n=lens.WaterCount179;
+                    walk.Climate.SetSeason(season);
+                    yield return wait;
+                    bool first=lens.WaterCount179==n+1&&Shader.GetGlobalFloat("_MirrorReady")==1;
+                    Log($"LAKE179 {tier} {season} {(first?"PASS":"FAIL")} count={lens.WaterCount179}");
+                }
+                int before=lens.WaterCount179;
+                yield return wait;
+                Log($"REUSE179 {tier} {(lens.WaterCount179==before?"PASS":"FAIL")}");
+            }
+            Log("MIRRORS DONE");Application.Quit(0);yield break;
+        }
         if(Walk.HasArg("-passage")){
             foreach(var canv in FindObjectsOfType<Canvas>())canv.enabled=false;
             Time.captureFramerate=30;walk.SetQuality(2);walk.Climate.SetAuto(false);
@@ -320,6 +606,7 @@ public sealed class CampusQA : MonoBehaviour {
             }
             Log("PASSAGE DONE");Application.Quit(0);yield break;
         }
+        if(Walk.HasArg("-cine179")){yield return Shoot179(Option("-plan",""));Application.Quit(0);yield break;}
         if(Walk.HasArg("-plan")){yield return ShootPlan(Option("-plan",""));Application.Quit(0);yield break;}
         if(Walk.HasArg("-classWalk"))yield return ClassWalkAudit.Run(walk,Log);
         if(!Walk.HasArg("-benchOnly")){
@@ -491,6 +778,10 @@ public sealed class CampusQA : MonoBehaviour {
                     double time=Time.realtimeSinceStartupAsDouble;ms.Add((float)((time-last)*1000));last=time;
                 }
                 ms.Sort();
+                var part=FindObjectOfType<Grove>();
+                var prerender=walk.eye.GetComponent<Depth179>();
+                if(prerender)Log($"PRIMED {tier} {j} {prerender.packets} {prerender.faces}");
+                Log($"PAGES {tier} {j} {part.packets179} {part.input179} {part.drew179} {part.passes179}");
                 Log($"COST {tier} {j} {(cpu.Count>0?cpu.Average():-1):F3} {(gpu.Count>0?gpu.Average():-1):F3} {mem:F1} {cpu.Count} {gpu.Count}");
                 Log($"FRAME {tier} {j} {1000/ms.Average():F2} {ms[(int)(ms.Count*.95f)]:F2} {ms.Max():F2}");
             }

@@ -13,26 +13,55 @@ public sealed class CampusClimate : MonoBehaviour
     public float Night {get; private set;}
     public float Dusk {get; private set;}
     Walk walk;
-    Texture2D roofs, glow, roadEdge;
+    Texture2D roofs, glow, roadEdge, meadow;
     static readonly string[] Seasons={"春季","夏季","秋季","冬季"};
     static readonly string[] Weathers={"晴天","多云","雾","雨","雪"};
     static readonly float[] Lengths={6.25f,7f,6f,5.1f};
     static readonly float[] Angles={57,72,49,34};
     static float Blend(float a,float b,float x)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,x));
-    static Texture2D Map(string asset,int size,FilterMode filter) {
+    static Texture2D Map(string asset,int size,FilterMode filter,int width=0) {
+        if(width==0)width=size;
         var bytes=Resources.Load<TextAsset>(asset);
-        if(!bytes || bytes.bytes.Length!=size*size)throw new InvalidOperationException("Environment map "+asset);
-        var map=new Texture2D(size,size,TextureFormat.R8,false,true);
-        map.name=asset;map.LoadRawTextureData(bytes.bytes);map.filterMode=filter;map.wrapMode=TextureWrapMode.Clamp;
+        if(!bytes || bytes.GetData<byte>().Length!=size*width)throw new InvalidOperationException("Environment map "+asset);
+        var map=new Texture2D(width,size,TextureFormat.R8,false,true);
+        map.name=asset;map.SetPixelData(bytes.GetData<byte>(),0);map.filterMode=filter;map.wrapMode=TextureWrapMode.Clamp;
         map.Apply(false,true);Shader.SetGlobalTexture("_"+asset,map);
         Resources.UnloadAsset(bytes);
         return map;
     }
     public void Setup(Walk owner) {
+#if !UNITY_EDITOR
+        // Full-alpha blades cover exactly the rasterized samples. Keep the
+        // existing MSAA and the original coverage state on both flower shaders.
+        bool lakeFast179=SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Direct3D11;
+#if CAMPUS_QA
+        lakeFast179 &= !Walk.HasArg("-noLakeFast179");
+        int lakeChanged179=0;
+#endif
+        if(lakeFast179){
+            int state179=Shader.PropertyToID("_LMLakeCoverage179");
+            foreach(var mat in Resources.FindObjectsOfTypeAll<Material>()){
+                if(!mat || !mat.HasProperty(state179) || !mat.shader ||
+                   mat.shader.name!="Luming/Blades178")continue;
+                var keys=mat.shaderKeywords;
+                if(!((mat.name=="Blades178" && keys.Length==0) ||
+                     (mat.name=="Maple178" && keys.Length==1 && keys[0]=="LM_ACER_178") ||
+                     (mat.name=="Nelumbo178" && keys.Length==1 && keys[0]=="LM_PAD_178")))continue;
+                mat.SetFloat(state179,0f);
+#if CAMPUS_QA
+                lakeChanged179++;
+#endif
+            }
+        }
+#if CAMPUS_QA
+        Debug.Log("LM179 lake full alpha "+(lakeFast179?"on":"off")+" materials="+lakeChanged179);
+#endif
+#endif
         walk=owner;
         roofs=Map("LMRoof",2048,FilterMode.Point);
         glow=Map("LMGlow",1024,FilterMode.Bilinear);
         roadEdge=Map("LMRoadEdge",4096,FilterMode.Bilinear);
+        meadow=Map("LM179Soil",4096,FilterMode.Point,512);
         if(!owner.Automated){
             Hour=Mathf.Repeat(PlayerPrefs.GetFloat("Hour10",10),24);
             Season=Mathf.Clamp(PlayerPrefs.GetInt("Season10",0),0,3);
@@ -49,7 +78,7 @@ public sealed class CampusClimate : MonoBehaviour
         PlayerPrefs.SetInt("Auto10",Auto?1:0);
     }
     void OnApplicationQuit()=>Save();
-    void OnDestroy(){if(roofs)Destroy(roofs);if(glow)Destroy(glow);if(roadEdge)Destroy(roadEdge);}
+    void OnDestroy(){if(roofs)Destroy(roofs);if(glow)Destroy(glow);if(roadEdge)Destroy(roadEdge);if(meadow)Destroy(meadow);}
     public void SetTime(float v){if(!float.IsNaN(v)&&!float.IsInfinity(v)){Hour=Mathf.Repeat(v,24);Apply();}}
     public void SetSeason(int v){Season=Mathf.Clamp(v,0,3);Apply();}
     public void SetWeather(int v){Weather=Mathf.Clamp(v,0,4);Apply();}
@@ -89,6 +118,10 @@ public sealed class CampusClimate : MonoBehaviour
         float afterHours=Blend(20.05f,21.25f,Hour)+1f-Blend(4.55f,5.6f,Hour);
         Shader.SetGlobalFloat("_LMAfterHours",afterHours*Night);
         Shader.SetGlobalFloat("_LMCloud",cloud);
+        // The existing night, mist, rain, snow and dusk coefficients remain
+        // exact. Clear daylight keeps distant details above recesses visible.
+        float clear179=Weather==0?.628f*(1f-Night)*Blend(2.87f,3.68f,until):0f;
+        Shader.SetGlobalFloat("_LMClearDay179",clear179);
         Shader.SetGlobalFloat("_LMMist",Weather==2?.746f:Weather==3?.24f:Weather==4?.136f:Weather==1?.05f:0);
         Shader.SetGlobalFloat("_LMWet",Weather==3?1:Weather==2?.16f:0);
         Shader.SetGlobalFloat("_LMSnow",Weather==4?1:0);

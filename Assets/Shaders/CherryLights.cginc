@@ -129,6 +129,14 @@ half4 lmPrunusBark(float3 p,float3 geom,float3 smoothN,half3 eye,half3 light,
         return half4(lamp.xxx,1.);
     }
     half3 sky=lerp(half3(.198,.19,.172),half3(.336,.358,.394),.5+.5*n.y);
+    // Light from the pale apron and open east sky reaches the north A8 cherry.
+    // Keep the underside dark over the planting bed. Preserve the wood pores
+    // and the direct-sun, night, fog and QA passes.
+    if(abs(p.x+77.6)<6.15 && abs(p.z-10.45)<6.84){
+        half open15=saturate(.37+.63*dot(n,half3(.59,-.43,-.68)));
+        half return15=(.05+.30*open15)*(1.-.46*_LMCloud)*(1.-.74*_Dusk);
+        sky+=half3(.966,1.,1.061)*return15*smoothstep(-.26,.75,p.y);
+    }
     half direct=saturate(.145+.855*dot(n,light))*shadow;
     return half4(aerial(base*(sky*(1.-.92*_LMNight)+_LightColor0.rgb*direct),p),1.);
 }

@@ -16,6 +16,11 @@ half4 lmLakeLamp(float3 p, half3 n, half3 l, half sh, half3 b)
     if(mode==11 || mode==12 || mode==13)
         return lmGeometryTest(mode,n,saturate(dot(n,l)),sh);
     half3 base=lerp(b,half3(.804,.745,.643),.64);
+    UNITY_BRANCH if(_LMQuality>.5 && distance(_WorldSpaceCameraPos,p)<8.){
+        float2 glass=(abs(n.y)>.66?p.xz:(abs(n.x)>.66?p.zy:p.xy));
+        half dispersion=LM_WRAP(_Chips,glass*2.211).r-.507;
+        base*=1.+dispersion*.225*(1.-smoothstep(3.,8.,distance(_WorldSpaceCameraPos,p)));
+    }
     half power=smoothstep(.135,.84,_LMLit);
     if(mode==1){base=.38;power=0.;}
     half sky=.184+.167*saturate(.5+.5*n.y);

@@ -1,4 +1,13 @@
-Texture2D _LMReading;
+#ifndef LM_READING_COURT_1710
+#define LM_READING_COURT_1710
+Texture2D _LMReadingCourt;
+#endif
+// Clamp to the last texel centre before scaling. This is the original
+// clamp behaviour at the shared edge, even for probes outside the wing.
+float4 lmReadingSample1710(float2 uv){
+    uv.x=clamp(uv.x,.5/1024.,1023.5/1024.)*(1024./2560.);
+    return _LMReadingCourt.SampleLevel(lm_linear_clamp_sampler,uv,0);
+}
 // 8 x 8 atlas of 128 x 256 probes at 5cm height intervals. Sample
 // into the air on the visible side of the surface.
 half lmReadingProbe(float2 xy,float h,half3 dir){
@@ -8,8 +17,8 @@ half lmReadingProbe(float2 xy,float h,half3 dir){
     float z=floor(j);
     float2 i0=float2(frac(z*.125),floor(z*.125)*.125);
     float2 i1=float2(frac((z+1.)*.125),floor((z+1.)*.125)*.125);
-    half front=_LMReading.SampleLevel(lm_linear_clamp_sampler,i0+ab*.125,0).a;
-    half nextSlice=_LMReading.SampleLevel(lm_linear_clamp_sampler,i1+ab*.125,0).a;
+    half front=lmReadingSample1710(i0+ab*.125).a;
+    half nextSlice=lmReadingSample1710(i1+ab*.125).a;
     return lerp(front,nextSlice,frac(j));
 }
 // East diagonal bay. Local glare and indirect light follow the actual
@@ -83,7 +92,7 @@ half3 lmReadingRoom(float3 p,half3 n,half3 v,half3 b,int k,half3 radiance,half r
         half grain=.0;
         half contactMask=0.;
         if(_LMEdgesReady>.5){
-            half3 gate=_LMReading.SampleLevel(lm_linear_clamp_sampler,(q+float2(3.5,5.3))/float2(8.,16.),0).rgb;
+            half3 gate=lmReadingSample1710((q+float2(3.5,5.3))/float2(8.,16.)).rgb;
             grain=lmReadingProbe(q,h,float3(normal.x,n.y,normal.y));
             half match=1.-smoothstep(.007,.036,abs(h-1.512*gate.b));
             contactMask=(h<.013?gate.r:gate.g*match)*up;

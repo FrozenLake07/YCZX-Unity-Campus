@@ -12,6 +12,32 @@ SubShader {
  sampler2D _Occlusion;
  float4 _Occlusion_TexelSize, _ViewScale;
  #include "Reflect.cginc"
+ sampler2D _LMShaft180;
+ float4 _ShaftSize180, _ShaftTint180;
+ float resolveSun180(float2 uv){
+    float result=0.;
+    UNITY_BRANCH if(dot(float3(uv,1.),_AirMask179.xyz)>=0.){
+        float d=min(64.,depthAt(uv));
+        float2 p=uv*_ShaftSize180.zw-.5;
+        float2 grid=floor(p+.5);
+        float sum=.016,light=0.;
+        // Point-filter before weighting. Bilinear filtering depth together
+        // with radiance can invent a bright sample right on a dark window bar.
+        [unroll]for(int y=-1;y<=1;y++)[unroll]for(int x=-1;x<=1;x++){
+            float2 q=grid+float2(x,y);
+            float2 tap=tex2Dlod(_LMShaft180,float4((q+.5)*_ShaftSize180.xy,0,0)).rg;
+            float2 a=max(0.,1.5-abs(q-p));
+            float2 b=max(0.,a-1.);
+            float2 tent=.5*(a*a-3.*b*b);
+            float dz=(tap.y-d)/max(.23,.105*d);
+            float w=tent.x*tent.y*exp2(-dz*dz);
+            light+=w*tap.x;sum+=w;
+        }
+        result=light/sum;
+    }
+    return result;
+ }
+ #include "Meter178.cginc"
  float3 pointAt(float2 uv,float d){return float3((uv*2.-1.)*_ViewScale.xy,1.)*d;}
  float3 nearest(float3 p,float2 u,float2 d){
     float3 a=p-pointAt(u-d,depthAt(u-d));
@@ -103,18 +129,25 @@ SubShader {
      if(_MainTex_TexelSize.y<0)duv.y=1-duv.y;
      #endif
      half coverage=contact(duv);
+     half sunAir180=0.;
      if(_LMQuality>1.5){
         half4 glint=resolveLight(duv);
         col=col*(1.-glint.a*.83)+glint.rgb;
         col+=tex2D(_GlowWide,uv).rgb*.087;
-        half volume=beamAt(duv);
-        col=col*(1.-.32*volume)+volume*lerp(half3(.874,.828,.731),half3(1.04,.681,.321),_Dusk);
+        UNITY_BRANCH if(_AirMask179.w>1.5)sunAir180=resolveSun180(duv);
+        else{
+           half volume=beamAt(duv);
+           col=col*(1.-.32*volume)+volume*lerp(half3(.874,.828,.731),half3(1.04,.681,.321),_Dusk);
+        }
      }
      col*=lerp(half3(.975,.989,1.014),half3(1.,1.,1.),coverage)*coverage;
      col+=tex2D(_Halation,uv).rgb*.079;
+     // Contact AO belongs to the receiver, not to light in front of it.
+     col+=sunAir180*_ShaftTint180.rgb;
    }
    float2 q=uv-.5;
-   col*=1-.354*dot(q,q);
+   col=lmExpose178(col);
+   col*=1-.288*dot(q,q);
    half lightness=dot(col,half3(.2126,.7152,.0722));
    half shadows=1.-smoothstep(.073,.45,lightness);
    half highlight=smoothstep(.34,1.43,lightness);
@@ -127,9 +160,9 @@ SubShader {
    c*=1.-.105*shadows*wash;
    half lum=dot(c,half3(.21,.72,.07));
    half green=smoothstep(.018,.214,c.g-max(c.r,c.b));
-   half saturation=.871-.081*green+.085*_LMNight;
+   half saturation=.950-.012*green+.006*_LMNight;
    c=lerp(lum.xxx,c,saturation);
-   c*=1.-.042*green;
+   c*=1.-.009*green;
    c=lerp(c,smoothstep(-.061,1.058,c),.195);
    c+=half3(.0031,.0034,.0038)*pow(saturate(1-c.g),4);
    float grain=frac(52.982*frac(dot(i.pos.xy,float2(.06711056,.00583715))))-.5;
@@ -188,6 +221,49 @@ SubShader {
  #pragma vertex vert_img
  #pragma fragment scatter
  #pragma target 3.5
+ ENDCG
+ }
+ Pass {
+ CGPROGRAM
+ #pragma target 3.5
+ #pragma vertex vert_img
+ #pragma fragment Meter178
+ ENDCG
+ }
+ Pass {
+ CGPROGRAM
+ #pragma target 3.5
+ #pragma vertex vert_img
+ #pragma fragment Mean178
+ ENDCG
+ }
+ Pass {
+ CGPROGRAM
+ #pragma target 3.5
+ #pragma vertex vert_img
+ #pragma fragment Shutter178
+ ENDCG
+ }
+ Pass {
+ Name "IRIS179"
+ Blend One One
+ CGPROGRAM
+ #pragma target 3.5
+ #pragma vertex vert_img
+ #pragma fragment IrisSum179
+ float _Iris179;
+ half4 IrisSum179(v2f_img i) : SV_Target {
+    return half4(tex2D(_MainTex,i.uv).rgb * _Iris179, _Iris179);
+ }
+ ENDCG
+ }
+ Pass {
+ Name "SUN_AIR180"
+ CGPROGRAM
+ #pragma target 3.5
+ #pragma vertex vert_img
+ #pragma fragment SunAir180
+ #include "LightVolume180.cginc"
  ENDCG
  }
 }

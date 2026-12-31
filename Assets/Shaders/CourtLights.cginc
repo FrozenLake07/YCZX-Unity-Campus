@@ -2,7 +2,10 @@
 #define LM_COURT_LIGHTS_INCLUDED
 // LMCourt stores metres/32 for six wall sconces. The maps belong to the
 // fixed campus geometry, independent of the viewer, sun, season or quality.
-Texture2D _LMCourt;
+#ifndef LM_READING_COURT_1710
+#define LM_READING_COURT_1710
+Texture2D _LMReadingCourt;
+#endif
 float _LMAfterHours;
 
 float2 lmCourtMap(float3 q)
@@ -19,7 +22,10 @@ float2 lmCourtMap(float3 q)
 float lmCourtTap(int2 tile, int2 cell, float3 n, float plane, float d)
 {
     int2 i=clamp(cell,int2(0,0),int2(1023,1023));
-    float hit=_LMCourt.Load(int3(tile+i,0)).r*32.;
+    int2 texel1710=tile+i;
+    float4 bytes1710=_LMReadingCourt.Load(int3(1024+(texel1710.x>>1),texel1710.y,0));
+    float2 lohi1710=(texel1710.x&1)==0?bytes1710.rg:bytes1710.ba;
+    float hit=dot(round(lohi1710*255.),float2(1.,256.))*(32./65535.);
     float2 corner=(float2(i)+.5)/512.-1.;
     float y=abs(corner.x)+abs(corner.y)-1.;
     corner-=max(y,0.)*(step(0.,corner)*2.-1.);

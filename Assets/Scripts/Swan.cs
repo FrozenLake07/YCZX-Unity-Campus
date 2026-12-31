@@ -516,7 +516,12 @@ public sealed class Swan : MonoBehaviour
     {
         if (!body || flock==null || flock.Length!=6) { enabled=false; return; }
         pos=new Vector2(transform.position.x,transform.position.z);
-        Initialize(unchecked(Environment.TickCount*37 + number*37117));
+#if CAMPUS_QA
+        // Use the same AI decisions in paired, fixed-timestep comparisons.
+        if (Walk.HasArg("-fixed178") || Walk.HasArg("-cine179")) Initialize(1790179 + number*37117);
+        else
+#endif
+            Initialize(unchecked(Environment.TickCount*37 + number*37117));
         var original=body.GetComponent<MeshRenderer>();
         var mat=original.sharedMaterial;
         Rig(original);

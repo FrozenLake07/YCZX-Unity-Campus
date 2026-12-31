@@ -23,6 +23,22 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _LM1710Leaf:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177Layers:
+        m_Texture: {fileID: 18700000, guid: a8789c906b9da0e4bb526960a9316147, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177PlantColour:
+        m_Texture: {fileID: 2800000, guid: 4921e6ebead093d45b104c732901bad8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177PlantFrame:
+        m_Texture: {fileID: 2800000, guid: 412582ac39ce4fd4980204f65e1f33a2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: 5ef3117dc9551a344a0f96f6db0a1abe, type: 3}
         m_Scale: {x: 1, y: 1}

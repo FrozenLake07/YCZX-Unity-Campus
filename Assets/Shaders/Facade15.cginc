@@ -22,7 +22,7 @@ float3 lmPaneNormal(float3 p,float3 n,float dist){
 
 #ifdef LM_LAKE_WALL
 float _LMGlassSlices;
-// The west-facing curtain wall reflects across the panorama seam at -X.
+// The forward axis of the three lake probes points west.
 // Daylight.cs sets U to repeat and V to clamp for this paired sampler.
 SamplerState sampler_LMGlass;
 bool lmLakePane(float3 p,float3 n){
@@ -32,7 +32,12 @@ bool lmLakePane(float3 p,float3 n){
 }
 half4 lmLakeSample(float3 hit,float station,float mip){
     float3 d=normalize(hit-float3(73.,8.75,-204.30+station*12.30));
-    float2 uv=.5+float2(atan2(d.z,d.x)*.159154943,asin(clamp(d.y,-.99999,.99999))*.318309886);
+    // A matched non-linear probe. The edge wraps at +X, behind
+    // the hall. The high-density centre is -X, along the opposite bank.
+    float2 a=float2(atan2(-d.z,-d.x)*.318309886,
+                    asin(clamp(d.y,-.99999,.99999))*.636619772);
+    const float2 k179=float2(1.18,2.16);
+    float2 uv=.5+.5*a*((1.+k179)/(1.+k179*abs(a)));
     return _LMGlass.SampleLevel(sampler_LMGlass,float3(uv,11.+station),mip);
 }
 half3 lmLakeReflection(float3 p,float3 r,float dist,out half outer,out half clearSky){
@@ -54,7 +59,7 @@ half3 lmLakeReflection(float3 p,float3 r,float dist,out half outer,out half clea
         float u=clamp((p.z+204.30)/12.30,0.,2.);
         float first=min(1.,floor(u));
         float blend=smoothstep(.12,.88,u-first);
-        float mip=clamp(log2(max(1.,dist*.033)),.07,2.30)+.39*_LMWet;
+        float mip=clamp(log2(max(1.,dist*.0235)),.061,2.54)+.39*_LMWet;
         half4 a=lmLakeSample(hit,first,mip);
         half4 b=lmLakeSample(hit,first+1.,mip);
         half4 atlas=lerp(a,b,blend);
@@ -85,13 +90,13 @@ half3 lmReflection(float3 p,float3 n,float3 r,float dist,out half outer,out half
     float3 centre=float3(0,6,0);
     float3 boxLo=float3(-60,-.4,-42),boxHi=float3(60,42,-6);
     // Choose by pane, never by player position, to avoid flashes at a door.
-    if(abs(p.x)<63. && p.z>3.8 && p.z<40.){
+    if(abs(p.x)<63. && p.z>2.506 && p.z<40.){
         boxLo.z=6.;boxHi.z=36.;
         centre.z=21.;
         if(p.x< -19.86){index=0;centre.x=-35.;boxLo.x=-55.;boxHi.x=-20.;}
         else if(p.x<16.86){index=1;centre.x=-2.;boxLo.x=-20.;boxHi.x=17.;}
         else{index=2;centre.x=35.;boxLo.x=17.;boxHi.x=61.;}
-    }else if(abs(p.x)<63. && p.z> -44. && p.z< -3.6){
+    }else if(abs(p.x)<63. && p.z> -44. && p.z< -2.506){
         index=p.x<0.?3:4;
         centre=float3(p.x<0.?-28.:27.,6.,-23.);
     }else if(abs(p.x)<73. && p.z> -130. && p.z< -54.){
@@ -103,6 +108,50 @@ half3 lmReflection(float3 p,float3 n,float3 r,float dist,out half outer,out half
     }else if(p.x< -125. && p.x> -168. && abs(p.z+154.)<21.){
         index=7;centre=float3(-145,4,-154);
         boxLo=float3(-180,-.4,-180);boxHi=float3(-117,42,-127);
+    }
+    // Additional 17.7 panes use the same indexed geometry as the doors and
+    // the same seasonal light as other probes. Positions are fixed to glass.
+    UNITY_BRANCH if(index<0 && _LMGlassSlices>=22. && abs(n.y)<.90){
+        // Arts centre, east entry
+        if(abs(p.x+30.502)<.365 && abs(p.z+255.60)<4.27 && p.y<8.014){
+            index=14;centre=float3(-29.403,1.710,-255.630);
+            boxLo=float3(-30.800,-0.460,-261.600);boxHi=float3(-21.110,6.710,-249.430);
+        }
+        // South gate, entrance office
+        else if(abs(p.z+282.14)<.24 && p.x>2.64 && p.x<12.31 && p.y<3.08){
+            index=15;centre=float3(7.040,1.720,-283.430);
+            boxLo=float3(1.850,-0.430,-293.100);boxHi=float3(12.400,6.000,-282.000);
+        }
+        // Sports hall, upper south entrance
+        else if(p.z> -218. && p.z< -213.35 && p.x>84. && p.x<126. && p.y>3.27){
+            index=16;centre=float3(105.000,6.520,-216.870);
+            boxLo=float3(88.000,-0.480,-231.200);boxHi=float3(122.000,18.000,-214.500);
+        }
+        // Sports hall, north doors
+        else if(p.z> -165. && p.z< -162.62 && p.x>84. && p.x<126. && p.y<5.32){
+            index=17;centre=float3(108.000,2.290,-161.930);
+            boxLo=float3(83.000,-0.480,-164.500);boxHi=float3(129.000,12.280,-148.160);
+        }
+        // Road-facing south wing
+        else if(abs(p.z+262.565)<.23 && p.x< -36. && p.x> -113.){
+            index=18;centre=float3(-61.000,4.260,-265.320);
+            boxLo=float3(-114.000,-0.460,-280.000);boxHi=float3(-28.000,15.000,-261.570);
+        }
+        // West row, plane-tree walk
+        else if(abs(p.z+166.13)<.24 && p.x> -91.4 && p.x< -45.0){
+            index=19;centre=float3(-65.608,4.940,-164.690);
+            boxLo=float3(-91.300,-0.460,-166.200);boxHi=float3(-43.600,20.600,-159.480);
+        }
+        // West wing, east-facing bays
+        else if(abs(p.x+36.85)<.254 && p.z> -215. && p.z< -184.){
+            index=20;centre=float3(-34.130,4.850,-199.430);
+            boxLo=float3(-37.000,-0.460,-215.000);boxHi=float3(-21.100,19.600,-182.800);
+        }
+        // West block, courtyard
+        else if(p.x> -138. && p.x< -79. && abs(p.z+63.5)<11.715 && abs(n.z)>.92){
+            index=21;centre=float3(-100.560,5.500,-62.700);
+            boxLo=float3(-128.000,-0.460,-75.000);boxHi=float3(-77.600,18.000,-52.020);
+        }
     }
     if(index>=0)outer=smoothstep(-.15,1.5,dot(centre-p,n));
     UNITY_BRANCH if(_LMGlassReady>.5 && index>=0 && outer>.001 && _LMQuality>.5 && dist<132.){

@@ -119,6 +119,67 @@ public sealed class Walk : MonoBehaviour {
         if(loop) source.Play();
         return source;
     }
+    // The importer keeps readable data so edits, normal reconstruction and
+    // the chapter exporter keep working in the project. Only the standalone
+    // releases duplicate host-side buffers. The colliders (07), water (04),
+    // swans (10..12) and live trees (26) are not on this list.
+    [SerializeField,HideInInspector] Mesh[] scenery179;
+#if UNITY_EDITOR
+    public void SetScenery179(Mesh[] sceneMeshes){scenery179=sceneMeshes;}
+#endif
+    void SendScenery179(){
+#if !UNITY_EDITOR
+        if(scenery179==null||SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
+#if CAMPUS_QA
+        if(HasArg("-keepReadable179"))return;
+        long before=UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+        long vertices=0;
+#endif
+        int sent=0;
+        foreach(var mesh in scenery179){
+            if(!mesh||!mesh.isReadable)continue;
+#if CAMPUS_QA
+            vertices+=mesh.vertexCount;
+#endif
+            mesh.UploadMeshData(true);
+            sent++;
+        }
+        scenery179=null;
+#if CAMPUS_QA
+        long after=UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+        Debug.Log("LM179 scenery uploads="+sent+" vertices="+vertices+" cpuBefore="+before+" cpuAfter="+after);
+#endif
+#endif
+    }
+
+    // A raised curb can let PhysX auto-step onto the end stones. Keep the
+    // ordinary stair height everywhere else. Zone includes one 55 ms sprint
+    // step, the controller, the skin and the half-diagonal of a stone.
+    float normalStep179;
+    bool limitingWest179;
+    public void ClearWest179(){
+        if(!limitingWest179)return;
+        cc.stepOffset=normalStep179;
+        limitingWest179=false;
+    }
+    public void WestStep179(){
+        var p=transform.position;
+        float z=p.z+148.166f;
+        if(p.y<.05f && p.y>-.72f && Mathf.Abs(z)<.90f){
+            float x=Mathf.Abs(p.x+23f);
+            x=Mathf.Min(x,Mathf.Abs(x-2.04f));
+            if(x*x+z*z<.81f){
+                if(!limitingWest179){
+                    normalStep179=cc.stepOffset;
+                    cc.stepOffset=Mathf.Min(normalStep179,.11f);
+                    limitingWest179=true;
+                }
+                return;
+            }
+        }
+        ClearWest179();
+    }
+
     void Start(){
         #if CAMPUS_QA
         Automated=HasArg("-campusQA");
@@ -141,9 +202,12 @@ public sealed class Walk : MonoBehaviour {
         guide=gameObject.AddComponent<Guide>();guide.Setup(this);
         Panel=gameObject.AddComponent<ClimatePanel>();Panel.Setup(this,Climate);
         gameObject.AddComponent<Precipitation>().Setup(this,Climate);
+        gameObject.AddComponent<Shedding1710>().Bind(this);
+        SendScenery179();
         MakeMeter();JumpTo(0);Pause(false);
         if(HasArg("-verifyStartup")){AudioListener.volume=0;StartCoroutine(VerifyStartup());}
         #if CAMPUS_QA
+        if(HasArg("-verifyStartup"))return;
         if(Automated)gameObject.AddComponent<CampusQA>();
 #endif
     }
@@ -180,9 +244,46 @@ public sealed class Walk : MonoBehaviour {
         }
         return true;
     }
+    // Numerical release check, only run with both startup switches.
+    // Compare the packaged cameras and the real controller without writing images.
+    bool Match179(){
+        var log=new System.Text.StringBuilder(450);
+        var format=System.Globalization.CultureInfo.InvariantCulture;
+        void Value(float v){log.Append(' ').Append(v.ToString("F5",format));}
+        void Point(Vector3 v){Value(v.x);Value(v.y);Value(v.z);}
+        for(int j=0;j<Spawn.Length;j++){
+            JumpTo(j);
+            var top=transform.position;
+            for(int k=0;k<24;k++)cc.Move(Vector3.down*.056f);
+            var at=transform.position;
+            var shift=at-top;
+            if(!cc.isGrounded||Mathf.Abs(shift.y)>=.41f||new Vector2(shift.x,shift.z).magnitude>=.075f)return false;
+            level=at.y;
+            Look();
+            SetSightline(eye.transform.position.y);
+            log.Clear();
+            log.Append("LUMING MATCH179 ").Append(j);
+            Point(at);Point(eye.transform.position);Point(eye.transform.forward);Point(eye.transform.up);
+            Value(eye.fieldOfView);Value(eye.nearClipPlane);Value(eye.farClipPlane);
+            Value(cc.height);Value(cc.radius);Value(cc.stepOffset);
+            for(int k=0;k<8;k++){
+                cc.enabled=false;transform.position=top;cc.enabled=true;
+                for(int i=0;i<24;i++)cc.Move(Vector3.down*.056f);
+                Vector3 step=Quaternion.Euler(0,45*k,0)*Vector3.forward*.052f-Vector3.up*.06f;
+                int contact=0;
+                for(int i=0;i<24;i++)contact|=(int)cc.Move(step);
+                Point(transform.position-at);Value(contact);
+            }
+            Debug.Log(log.ToString());
+        }
+        return true;
+    }
+
     System.Collections.IEnumerator VerifyStartup(){
+        Debug.Log($"LUMING BUILD {Application.version} engine={Application.unityVersion}");
         var frame=Application.isBatchMode ? null : new WaitForEndOfFrame();
         bool offline=Application.isBatchMode && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null;
+        if(HasArg("-verifyRoutes179")&&!Match179()){Application.Quit(2);yield break;}
         bool records=offline&&VerifySceneRecords();
         foreach(int j in new[]{0,6,8,15,19,22,23,25,32,36,37,38,39,42,57,58,59}){
             JumpTo(j);
@@ -197,6 +298,7 @@ public sealed class Walk : MonoBehaviour {
         Application.Quit(0);
     }
     public void JumpTo(int where){
+        ClearWest179();
         Index=Mathf.Clamp(where,0,Spawn.Length-1);
         Flying=false;cc.enabled=false; transform.position=Spawn[Index]+Vector3.up*.096f;cc.enabled=true;
         yaw=Yaws[Index];pitch=Pitch[Index];
@@ -221,7 +323,11 @@ public sealed class Walk : MonoBehaviour {
         QualitySettings.shadowCascade4Split=Vector3.Lerp(new Vector3(.091f,.236f,.504f),new Vector3(.29f,.515f,.751f),blend);
         QualitySettings.shadowCascade2Split=Mathf.Lerp(.268f,.515f,blend);
         eye.farClipPlane=reach;
-        aerialCuts[8]=aerialCuts[12]=aerialCuts[13]=reach;
+        // Continuous road surfaces and the canal share meshes spanning
+        // several hundred metres. Clip them with the real view frustum,
+        // never by the distance to the centre of the shared renderer.
+        aerialCuts[8]=aerialCuts[12]=0f;
+        aerialCuts[13]=reach;
         aerialCuts[9]=Mathf.Min(reach,mid+1.12f*climb);
         aerialCuts[11]=Mathf.Min(reach,(Quality==0?68:Quality==1?105:150)+1.13f*climb);
         eye.layerCullDistances=aerialCuts;
@@ -270,6 +376,7 @@ public sealed class Walk : MonoBehaviour {
     }
     public void ToggleMute(){Muted=!Muted;AudioListener.volume=Muted?0:.72f;if(!Automated)PlayerPrefs.SetInt("quiet",Muted?1:0);}
     public void ToggleFlight(){
+        ClearWest179();
         Flying=!Flying;cc.enabled=!Flying;fall=0;move=Vector3.zero;
         if(!Flying){
             if(Physics.Raycast(transform.position+Vector3.up*.5f,Vector3.down,out var hit,185)){
@@ -290,6 +397,7 @@ public sealed class Walk : MonoBehaviour {
     }
     bool nextGymUpper;
     public void VisitGym(){
+        ClearWest179();
         bool upstairs=nextGymUpper;
         nextGymUpper=!upstairs;
         Flying=false;
@@ -351,6 +459,7 @@ public sealed class Walk : MonoBehaviour {
                 bool inPool=foot.y< -1.02f && Mathf.Abs(foot.x)<9.09f && Mathf.Abs(foot.z+108.765f)<9.09f;
                 fall=inPool?7.3f:5.1f;
             }}
+            WestStep179();
             fall=Mathf.Max(-29,fall-19.6f*dt);cc.Move((move+Vector3.up*fall)*dt);
             level=Mathf.Lerp(level,transform.position.y,1-Mathf.Exp(-17*dt));
             float speed=cc.velocity.magnitude;

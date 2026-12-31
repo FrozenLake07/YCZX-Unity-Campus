@@ -68,16 +68,24 @@ float2 lmFacingPitch(int k,half3 pigment){
 static const float2 lmCourtOrigin=float2(.065,19.879);
 static const float2 lmCourtPeriod=float2(3.604,4.320);
 static const float2 lmCourtBand=float2(.310,.352);
+// B front. L69 places a ribbon just east of the middle colonnade
+// axis. Ten 4.6852 m pitches replace thirteen of the previous bays.
+// The two tie-in points have the original phase. Never warp the nearby
+// ramps, trees or covers: only the projected brick and granite charts.
+float2 lmCourt179(float2 q){
+    q.x-=clamp(q.x+10.747,0.,46.852)*(3./13.);
+    return q;
+}
 bool lmInlay(float3 p,half3 base){
     // 213 caps are at 4.0 mm, the four raised caps are at 5.4 mm.
     bool flatPad=abs(p.x)<54.31 && p.z>6.73 && p.z<33.03 && p.y>.0036 && p.y<.0058;
     bool apron=p.x>57.54 && p.x<65.116 && p.z>-1.91 && p.z<33.022 && p.y>-.309 && p.y<.005;
-    float2 off=(frac((p.xz-lmCourtOrigin)/lmCourtPeriod+.5)-.5)*lmCourtPeriod;
+    float2 off=(frac((lmCourt179(p.xz)-lmCourtOrigin)/lmCourtPeriod+.5)-.5)*lmCourtPeriod;
     return (flatPad || (apron && max(abs(off.x),abs(off.y))<.1761)) &&
            lmColour(base,float3(55.,43.,36.));
 }
 float2 lmInlayUV(float2 metres){
-    float2 offset=(frac((metres-lmCourtOrigin)/lmCourtPeriod+.5)-.5)*lmCourtPeriod;
+    float2 offset=(frac((lmCourt179(metres)-lmCourtOrigin)/lmCourtPeriod+.5)-.5)*lmCourtPeriod;
     return offset/.352+.5;
 }
 half2 lmCourtSlope(half2 encoded){
@@ -90,7 +98,7 @@ void lmCourtCrossCuts(float3 p,inout half3 paint,inout half rough,inout half2 sl
     float2 px=max(fwidth(p.xz),.00005);
     bool apron=p.x>=54.301 && p.x<65.114 && p.z>-5.476 && p.z<=36.401 && p.y>-.309 && p.y<.005;
     if(!apron && (p.y<.00175 || p.y>.00325 || abs(p.x)>60. || p.z<5.6 || p.z>36.4))return;
-    float2 q=(p.xz-lmCourtOrigin)/lmCourtPeriod;
+    float2 q=(lmCourt179(p.xz)-lmCourtOrigin)/lmCourtPeriod;
     float2 along=frac(q)-.5;
     float2 pitch=lmCourtPeriod*.134;
     // Six internal joints per span. The end pieces finish against the caps.
@@ -109,7 +117,7 @@ void lmCourtCrossCuts(float3 p,inout half3 paint,inout half rough,inout half2 sl
 // Colour and normal samples must cross mesh and material boundaries in phase.
 float2 lmPavingUV(float2 q,int k){
     if(k==20)return (q-float2(-.15,-108.917154))/float2(3.9,3.956);
-    if(k==21)return (q-lmCourtOrigin)/lmCourtPeriod;
+    if(k==21)return (lmCourt179(q)-lmCourtOrigin)/lmCourtPeriod;
     if(k==22)return (q-float2(73.521821,-167.822179))/3.5562857;
     if(k==23)return q/1.389;
     if(k==24)return (q-float2(66.91,-217.541))/2.208;
@@ -124,34 +132,48 @@ half3 lmPavingColour(float2 q,int k){
     else value=LM_WRAP(_Cement,q).rgb;
     return value;
 }
-void lmPaving(float2 metres,int k,half quality,out half3 paint,out half rough,out half2 slope){
+#include "Ground179.cginc"
+void lmPaving(float2 metres,int k,out half3 paint,out half rough,out half2 slope){
     float2 tile=lmPavingUV(metres,k);
     paint=lmPavingColour(tile,k);
     if(k==26)paint*=half3(.834,.858,.853);
     if(k==27)paint*=half3(1.652,1.784,1.832);
     if(k==28)paint*=half3(1.695,1.841,1.832);
-    half chips=LM_WRAP(_Chips,metres*.762).r-.508;
-    half paste=LM_WRAP(_Plaster,metres*.5).g-.368;
-    half cast=LM_ROUGH(5,metres*.5).r-.768;
-    half grit=LM_ROUGH(8,metres*.5).r-.919;
-    slope=(LM_WRAP(_PlasterNormal,metres*.5).rg-.5)*(k>=25?.95:.61);
-    rough=(k>=25?.776:k==23?.56:k==24?.68:.646)+.36*chips+cast+.63*grit;
-    UNITY_BRANCH if(quality>.5 && (k==20||k==22||k==24)){
-        // A narrow, relative trough in the matching albedo is a joint.
-        // A flat dark crossing stays flat even where its pigment is black.
-        float tap=k==24?.00195:.0011;
-        float2 dx=float2(tap,0.),dy=float2(0.,tap);
-        half2 left=half2(lmPavingColour(tile-dx,k).g,lmPavingColour(tile-dy,k).g);
-        half2 right=half2(lmPavingColour(tile+dx,k).g,lmPavingColour(tile+dy,k).g);
-        float footprint=max(length(ddx(metres)),length(ddy(metres)));
-        half resolved=1.-smoothstep(.0038,.024,footprint);
-        half trough=saturate((.25*dot(left+right,half2(1.,1.))-paint.g-.01)*8.);
-        slope+=clamp((left-right)*.92,-.168,.168)*resolved;
-        rough+=.182*trough*resolved;
+    // The bed and its visible colour share exactly one phase and period.
+    // No colour differencing across a black inlay in the fragment shader.
+    bool brick=k==20||k==22||k==24;
+    float layer=k==22?27.:k==20?28.:k==24?29.:k==23?25.:26.;
+    float2 q=brick?tile:metres/(k==23?1.033:1.661);
+    half4 bed=lmGrain179(q,layer);
+    half4 salt=lmGrain179(metres/(brick?1.033:.787),brick?25.:24.);
+    half binder=brick?.451:k==23?.324:.281;
+    half hue=bed.a*.158+salt.a*.129;
+    paint*=clamp(1.+1.44*bed.a+1.31*salt.a*binder,.36,1.655);
+    paint*=half3(.963+hue,.978,.999-hue);
+    slope=bed.rg+binder*salt.rg;
+    rough=clamp(bed.b+binder*(salt.b-(brick?.586:.694)),.326,.943);
+}
+// Small areas of mortar in the actual course. Clip to their measured
+// limits and use the same filtered aggregate as the adjacent concrete.
+void lmPatch179(float2 q,inout half3 c,inout half rough,inout half2 slope) {
+    bool wide=q.x> -10.747 && q.x<36.105;
+    if(wide)slope.x*=.76923077;
+    float2 a=abs(q-float2(-2.43454,23.1302));
+    float2 b=abs(q-float2(-2.00632,26.8550));
+    float2 p=a.y<b.y?a:b;
+    UNITY_BRANCH if(p.x<.229 && p.y<.119){
+        half4 grit=lmGrain179(q/.787,24.);
+        half4 concrete=lmGrain179(q/1.661,26.);
+        float2 rim=p-float2(.213,.098);
+        float px=max(.00077,max(fwidth(q.x),fwidth(q.y)));
+        float border=max(rim.x,rim.y)+grit.a*.014+concrete.a*.037;
+        half body=(1.-smoothstep(-px,px,border));
+        half groove=1.-smoothstep(.0007,.003+px,abs(border));
+        half3 repair=half3(.301,.249,.207)*clamp(1.+grit.a*1.517+concrete.a*1.263,.266,1.66);
+        c=lerp(c,repair,body)*(1.-.317*groove);
+        rough=lerp(rough,concrete.b,body);
+        slope=lerp(slope,.83*grit.xy+.578*concrete.xy,body);
     }
-    // No decorative stone grid or shuttering grooves underneath the brick.
-    paint*=clamp(.969+.44*chips+.31*paste,.738,1.183);
-    rough=clamp(rough,.46,.93);
 }
 // Colour variation and weathering use the original drip-edge mask.
 void ceramic(float2 uv,int k,float3 p,half3 ao,half3 baseColor,float dist,
@@ -198,37 +220,6 @@ void walkingSurface(float2 q,int k,float d,half3 ao,inout half3 paint,inout half
     }
 }
 
-// Asphalt 02 has one pronounced linear fissure between columns 105 and 137
-// of its 1K colour map. It is not a surveyed crack in the school road.
-// Substitute contiguous aggregate from the same scan in all three channels.
-void lmTarSample(float2 uv,out half3 colour,out half2 slope,out half rough){
-    float2 repair=uv+float2(.438,.315);
-    half w=1.-smoothstep(.041,.081,abs(frac(uv.x-.119+.5)-.5));
-    colour=lerp(tex2D(_Street,uv).rgb,tex2D(_Street,repair).rgb,w);
-    slope=lerp(LM_WRAP(_TarNormal,uv).rg,LM_WRAP(_TarNormal,repair).rg,w)-.5;
-    rough=lerp(LM_ROUGH(4,uv).r,LM_ROUGH(4,repair).r,w);
-}
-void lmAsphalt(float2 uv,inout half3 colour,out half rough,out half2 slope){
-    // Both scan orientations cover three metres. Rotate the second normal
-    // back into the projection axes before combining it with the first.
-    float2x2 spin=float2x2(.8,-.6,.6,.8);
-    float2 baseUV=uv/3.;
-    half3 first,second;
-    half2 a,b;
-    half ra,rb;
-    lmTarSample(baseUV,first,a,ra);
-    lmTarSample(mul(spin,baseUV)+float2(.233,.704),second,b,rb);
-    half blend=.17+.66*valueNoise(uv*.241);
-    half3 aggregate=lerp(first,second,blend);
-    half binder=lerp(ra,rb,blend);
-    half chip=LM_WRAP(_Chips,uv*.81).r-.508;
-    half dust=LM_WRAP(_SoilBase,uv*.073).r;
-    half variation=valueNoise(uv*.067)-.5;
-    colour*=clamp(.489+4.33*aggregate,.58,1.67);
-    colour*=half3(.815,.872,.927)*clamp(.867+1.12*dust+.089*variation+.63*chip,.724,1.28);
-    slope=lerp(a,mul(transpose(spin),b),blend)*1.78;
-    rough=clamp(.831+.701*(binder-.77)+.104*chip,.684,.945);
-}
 // The same mesh channel includes synthetic track, court coatings, indoor
 // sports floors and lane paint. The granular relief belongs to the binder.
 void lmSports(float2 uv,bool indoors,bool track,inout half3 colour,out half rough,out half2 slope){
@@ -306,6 +297,30 @@ half lmSolidFinish(float3 encoded){
         case 0x959390u:return 25.;  // recessed bed joints
         case 0xB3B7B9u:return 26.;  // light coping stone
         case 0xC6C5C1u:return 27.;  // west gym pier base and lower sill only
+        case 0xD6C7AEu:return 28.; // 暖灰5
+        case 0x918682u:return 28.; // 艺面
+        case 0xC4BDB4u:return 28.; // 艺壁
+        case 0xCFCAC0u:return 28.; // 台阶11板底
+        case 0xEDEAE1u:return 28.; // 门厅7·白梁
+        case 0xE4C89Eu:return 28.; // sidebrick
+        case 0xE8D7B2u:return 28.; // 米黄5
+        case 0x958476u:return 28.; // 旧楼腰线
+        case 0xDDD0B7u:return 28.; // 南廊 · 米黄板
+        case 0xBFB9A8u:return 28.; // d5腰线
+        case 0x968779u:return 29.; // 石缝5
+        case 0xBCA996u:return 29.; // 门厅7·石墙
+        case 0x999089u:return 30.; // 博學約修
+        case 0x981D23u:return 31.; // red pigment
+        case 0x526738u:return 32.; // green culm
+        case 0x9A9C64u:return 33.; // sheath scar
+        case 0xB9B3ADu:
+        case 0x564E48u:
+        case 0xA1958Eu:
+        case 0xB3A6A1u:
+        case 0xAEA598u:
+        case 0x986D60u:
+        case 0xB88A74u:
+        case 0x544946u:return 34.; // granite steps, bollards and plinths
         default:return 0.;
     }
 }
@@ -442,9 +457,13 @@ void lmRoadPaint(float2 uv,half3 pigment,inout half3 road,inout half rough,inout
     half wear=saturate(.08+.42*edgePaint+.44*patch);
     half abrasion=1.-smoothstep(.178,.334,grit+.106*(.5-patch));
     half crest=smoothstep(.136,.38,length(slope));
-    half reveal=clamp((.696*abrasion+.092*crest)*wear,0.,.79);
+    half yellow=saturate(4.8*(pigment.r-pigment.b-.196));
+    half4 pores=lmGrain179(uv/.915,22.);
+    half tear=1.-smoothstep(-.355,-.155,pores.a+.094*(patch-.5));
+    half reveal=clamp((.668*abrasion+.094*crest+.611*tear)*max(wear,.452),0.,.862);
+    pigment*=lerp(half3(.984,.983,.975),half3(.976,1.018,.899),yellow);
     half surface=clamp(1.+.43*grain+.141*(grit-.508)+.036*(patch-.5),.84,1.08);
-    half coating=clamp(.577+.036*edgePaint+.305*(rough-.81)+.142*grain,.449,.735);
+    half coating=clamp(.577+.036*edgePaint+.305*(rough-.81)+.142*grain+.168*(pores.b-.81),.449,.735);
     road=lerp(pigment*surface,road,reveal);
     rough=lerp(coating,rough,reveal);
     slope*=lerp(.59,1.,reveal);

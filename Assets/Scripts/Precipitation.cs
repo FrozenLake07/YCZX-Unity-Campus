@@ -192,9 +192,20 @@ public class Precipitation : MonoBehaviour {
         int tier = walk.Quality;
         bool change = mode != lastMode;
         if (change) probeDelay = 0;
-        Probe(walk.eye.transform.position, Time.unscaledDeltaTime);
+        float step = Time.unscaledDeltaTime;
+#if CAMPUS_QA
+        bool lockedRain = Walk.HasArg("-fixed178");
+        if (lockedRain) {
+            // Paired captures must not depend on driver stalls or I/O between views.
+            elapsed = 3.421f;
+            travel = new Vector2(.711f, 1.937f);
+            probeDelay = 0;
+            step = 1f/30f;
+        }
+#endif
+        Probe(walk.eye.transform.position, step);
         if (change || tier != lastQuality) ApplyMode(mode, tier);
-        float dt = Mathf.Min(.075f, Time.unscaledDeltaTime);
+        float dt = Mathf.Min(.075f, step);
         shelterMix = Mathf.MoveTowards(shelterMix, Sheltered ? 1 : 0, dt * 3.25f);
         if (ParticleCount == 0 && soundLevel <= 0) return;
         elapsed += dt;

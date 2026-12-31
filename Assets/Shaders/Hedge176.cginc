@@ -1,65 +1,67 @@
-// Inline in Surfaces.shader / frag, immediately before the bonded-masonry block.
-// Only generated south beds. Retain the existing snow, cloud and contact path.
-UNITY_BRANCH if((k==12 || k==208) && p.z< -289.247 && p.z> -290.987 &&
-                p.y>-.513 && p.y<.321 && (p.x< -37.3 || p.x>37.3)){
-    half lmTip=smoothstep(-.449,.115,p.y);
-    half lmCold=smoothstep(1.5,3.,_LMSeason);
-    if(k==12){
-        // Unroll the visible face around the clipped shoulder. Do not switch
-        // planar projections at a triangle edge. All units are metres.
-        float side=p.z+290.12;
-        float2 wrap=float2(p.x+.096*side,
-                           side+(p.y-.062)*clamp(-side*2.28,-1.,1.));
-        float2 bed=wrap*float2(.651,.731)+.342;
-        half2 veins=LM_WRAP(_LeafBedNormal,bed).rg-.5;
-        half fold=clamp(LM_WRAP(_LeafBedBase,bed).g-.222,-.17,.38);
-        half tone=1.+1.14*fold;
-        float2 q=wrap*float2(16.32,19.04);
-        float px=max(fwidth(q.x),fwidth(q.y));
-        float visible=(1.-smoothstep(.244,.91,px))*(1.-smoothstep(14.,31.,dist));
-        UNITY_BRANCH if(visible>.001){
-            // Two staggered layers of elliptical leaflets, softened before
-            // reaching subpixel scale. The cell borders have no influence.
-            float aa=clamp(px*2.82,.081,.524);
-            float value=.427;
-            [unroll] for(int layer=0;layer<2;layer++){
-                float2 cell=layer==0?q:mul(float2x2(.795,.544,-.636,.889),q)+.329;
-                float2 id=floor(cell);
-                float3 mixed=frac(id.xyx*float3(.1031,.1371,.1417));
-                mixed+=dot(mixed,mixed.yzx+33.33);
-                float3 seed=frac((mixed.xxy+mixed.yxx)*mixed.zyx);
-                float2 x=frac(cell)-.5+(seed.xy-.5)*.075;
-                float2 basis=float2(1.32*seed.y-.66,1.16*seed.x-.58);
-                basis.x+=basis.x<0.?-.085:.085;
-                basis*=rsqrt(dot(basis,basis));
-                float2 ov=float2(dot(x,basis),dot(x,float2(-basis.y,basis.x)));
-                ov*=float2(2.25,3.12+1.49*seed.y);
-                float mask=1.-smoothstep(.671-aa,.913+aa,dot(ov,ov));
-                mask*=1.-smoothstep(.416,.497,max(abs(x.x),abs(x.y)));
-                float vein=1.-smoothstep(.024,.066+px*1.74,abs(ov.y));
-                float lobe=1.151+.532*seed.z-.336*abs(ov.y)+.154*ov.x+.119*vein;
-                value=lerp(value,lobe,mask);
-            }
-            tone*=lerp(1.,value,visible);
+// Campus clipped beds and the south boundary. The micro-normal field
+// is baked once, so fragment cost does not depend on the number of blades.
+UNITY_BRANCH if(outer177||pit177||clipped179){
+    half tip=outer177?smoothstep(-.449,.115,p.y):smoothstep(-.257,.241,p.y);
+    half winter=smoothstep(1.5,3.,_LMSeason);
+    if(k!=208){
+        float2 chart=(p.xz+p.y*float2(.823,-.972))/1.387;
+        chart+=.0061*sin(chart.yx*float2(6.06,9.13));
+        half4 sample177=_LM177Layers.SampleGrad(sampler_Grass,float3(chart,9.),ddx(chart),ddy(chart))-.5;
+        half shade=clamp(1.+2.071*sample177.b+.298*sample177.a,.192,1.82);
+        half3 grad=half3(sample177.r,dot(sample177.rg,half2(.823,-.972)),sample177.g);
+        // Round the light across the shoulder of the two surveyed trim heights.
+        // A single oblique metre chart continues around corners and down the sides.
+        half roll180=0.;
+        if(clipped179){
+            float below=(p.x>100.?.33691:.307355)-p.y;
+            tip=smoothstep(.038,.58,.585-below+.052*sample177.a);
+            half shoulder=1.-smoothstep(.004,.107,below+.028*sample177.b);
+            roll180=shoulder*(1.-abs(n.y));
+            grad.y+=.31*roll180;
+            shade=clamp(1.+2.314*sample177.b+.397*sample177.a,.204,1.904);
         }
-        half litEdge=smoothstep(.01,.87,n.y);
-        half weight=(.513+.377*lmTip+.173*litEdge);
-        b=i.tint.rgb*half3(.922,1.04,.922)*min(1.98,tone)*weight;
-        b*=lerp(half3(1.,1.,1.),half3(1.032,.89,.876),lmCold);
-        slope=veins*.691;
-        rough=.733+.139*fold;
-        spec=.009;
-        diffuse=.177+.708*saturate(dot(n,l));
+        half3 patina179=half3(1.,1.,1.);
+        half grow179=0.;
+        {
+            // One more oblique chart on the existing foliage slice. It
+            // crosses the trimming line without depending on face normals.
+            const float3 shootU179=float3(-.603,-.718,1.087);
+            const float3 shootV179=float3(.966,-.829,.421);
+            float2 cell179=float2(dot(p,shootU179),dot(p,shootV179));
+            half4 second179=_LM177Layers.SampleGrad(sampler_Grass,float3(cell179,9.),ddx(cell179),ddy(cell179))-.5;
+            grow179=saturate(.412+3.1*second179.b+1.17*second179.a+.34*sample177.b)*(.337+.663*tip);
+            patina179=pit177?lerp(half3(.683,.687,.906),half3(1.578,1.279,.755),grow179):
+                            lerp(half3(.863,.891,.93),half3(1.221,1.136,.923),grow179);
+            // A coarse-scale occlusion field in the recesses between shoots.
+            // Sample the same atlas in metres, independent of projected size.
+            half pocket=saturate(.48-2.71*second179.b-.61*second179.a-1.38*sample177.b);
+            shade*=pit177?clamp(1.+1.918*second179.b+.431*second179.a,.48,1.56):
+                          lerp(1.098,.651,pocket*pocket);
+            grad+=.64*(second179.r*shootU179+second179.g*shootV179);
+        }
+        slope=(clipped179?1.452:pit177?1.60:1.18)*(topPlane?grad.xz:sidePlane?grad.zy:grad.xy);
+        half3 tint=outer177?half3(.932,1.014,.879):half3(.972,.963,1.171);
+        b=i.tint.rgb*tint*patina179*shade*(.507+.397*tip+.165*saturate(n.y));
+        if(clipped179){
+            half glow=tip*saturate(.44+.82*sample177.a+.58*sample177.b);
+            b*=lerp(half3(.544,.666,.616),half3(.956,.947,.739),glow);
+        }
+        b*=lerp(half3(1.,1.,1.),half3(1.053,.868,.848),winter);
+        rough=clamp(.721-.15*sample177.b-.088*sample177.a,.456,.895)-.132*grow179;
+        spec=.012;
+        n=normalize(n+half3(0.,.76*roll180,0.));
+        half sideSun180=saturate(dot(n,l));
+        diffuse=.177+.708*sideSun180;
+        geom=sideSun180;
+        indirect+=b*(.048*roll180+.032*grow179)*(.36+.64*sh)*(1.-_LMNight);
     }else{
-        // The small outer leaves and their backs receive a modest transmitted
-        // contribution without adding a constant self-lit green at night.
         half through=pow(saturate(-dot(v,l)),2.65);
-        half sun=abs(dot(n,l));
-        b=i.tint.rgb*lerp(half3(.92,1.02,.966),half3(.98,.914,.874),lmCold);
-        b*=.614+.441*lmTip;
-        indirect=b*(.057+.098*sun+.161*through)*(1.-_LMNight)*(.68+.32*sh);
+        half frontSide=abs(dot(n,l));
+        b=i.tint.rgb*lerp(half3(.92,1.02,.966),half3(.98,.914,.874),winter);
+        b*=.558+.487*tip;
+        indirect=b*(.057+.098*frontSide+.161*through)*(1.-_LMNight)*(.68+.32*sh);
         rough=.626;
         spec=.011;
-        diffuse=.229+.662*sun;
+        diffuse=.229+.662*frontSide;
     }
 }

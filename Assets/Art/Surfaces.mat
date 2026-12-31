@@ -67,6 +67,54 @@ Material:
         m_Texture: {fileID: 2800000, guid: c109ef4c324dd124b90325014ed6c4cf, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _LM177Apron:
+        m_Texture: {fileID: 2800000, guid: 175d7aa5742a5bad89780d564e08da82, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177Engraving:
+        m_Texture: {fileID: 2800000, guid: cc456bb0552a016499e22e67a8e24e76, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177Finish:
+        m_Texture: {fileID: 2800000, guid: f752f80d64e66ca4fb3cde6ad81c6ea3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177Glaze:
+        m_Texture: {fileID: 2800000, guid: e5e9841794589ed4c9001997aeab4362, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177Habitat:
+        m_Texture: {fileID: 2800000, guid: 8c96d7debf738ef43908767e65e841c1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177Honed:
+        m_Texture: {fileID: 2800000, guid: 9b4b6d0bc9df824408493c225fb99355, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177Inlay:
+        m_Texture: {fileID: 2800000, guid: 15d6708bca0f9a04892c3907bafd65de, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177Layers:
+        m_Texture: {fileID: 18700000, guid: a8789c906b9da0e4bb526960a9316147, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177Lime:
+        m_Texture: {fileID: 2800000, guid: 3df135039de21524eb1e3f9b65596259, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177Litter:
+        m_Texture: {fileID: 2800000, guid: 625b13d05f56ace43ae8337287d1f601, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177Macadam:
+        m_Texture: {fileID: 2800000, guid: 8932687355513b342b2745240fe95f31, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LM177Wash:
+        m_Texture: {fileID: 2800000, guid: adead811bafe131489b6d3f66b7cf7d4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _LMGallery:
         m_Texture: {fileID: 2800000, guid: 52b7a1ee5010589468eadbae7883db44, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -232,6 +280,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
-    m_Floats: []
+    m_Floats:
+    - _LMEdge178: 0
     m_Colors: []
   m_BuildTextureStacks: []

@@ -15,7 +15,7 @@ public sealed class WaterReflection : System.IDisposable
     Texture2D slopes, shore;
     Vector3 lastEye, lastDirection;
     Vector4 lastSun;
-    float lastCloud, lastNight;
+    float lastCloud, lastNight, lastSeason179;
     int frame, captured;
     Matrix4x4 capture;
     bool busy;
@@ -96,14 +96,17 @@ public sealed class WaterReflection : System.IDisposable
         var dir=eye.transform.forward;
         var sun=Shader.GetGlobalVector("_Solar");
         float cloud=Shader.GetGlobalFloat("_LMCloud"), night=Shader.GetGlobalFloat("_LMNight");
+        float season=Shader.GetGlobalFloat("_LMSeason");
+        // The sun, cloud and night terms can all match at midnight across seasons.
         // Big viewpoint jumps and the weather console need an immediate fresh view.
         // Small pans reproject the existing image instead of sliding it across the screen.
-        if(captured!=id || Time.frameCount-frame>=(high?2:4) ||
+        if(captured!=id || lastSeason179!=season || Time.frameCount-frame>=(high?2:4) ||
             (p-lastEye).sqrMagnitude>.49f || Vector3.Dot(dir,lastDirection)<.958f ||
             (sun-lastSun).sqrMagnitude>.006f || Mathf.Abs(cloud-lastCloud)>.08f ||
             Mathf.Abs(night-lastNight)>.12f)
         {
             Capture(eye,p,Level(id));
+            lastSeason179=season;
             frame=Time.frameCount;captured=id;
             lastEye=p;lastDirection=dir;lastSun=sun;lastNight=night;lastCloud=cloud;
         }

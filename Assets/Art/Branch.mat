@@ -27,6 +27,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: 272b6fa1119535149b77b6b8b5f5cb01, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _LM177Layers:
+        m_Texture: {fileID: 18700000, guid: a8789c906b9da0e4bb526960a9316147, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats: []
     m_Colors: []

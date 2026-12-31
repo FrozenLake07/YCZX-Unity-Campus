@@ -7,6 +7,7 @@ SubShader {Tags {"Queue"="Background" "RenderType"="Background" "PreviewType"="S
  #pragma vertex vert
  #pragma fragment frag
  #include "Luming.cginc"
+  #include "DaySky178.cginc"
  struct v2f{float4 pos:SV_POSITION;float3 d:TEXCOORD0;};
  v2f vert(float4 vertex:POSITION){v2f o;o.pos=UnityObjectToClipPos(vertex);o.d=vertex.xyz;return o;}
  float3 _Solar;
